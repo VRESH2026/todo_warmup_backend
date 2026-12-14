@@ -1,0 +1,6 @@
+fastapi[standard]
+python-dotenv
+PyJWT
+bcrypt
+email-validator
+requests
