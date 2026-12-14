@@ -21,6 +21,19 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     todos: Mapped[list["Todo"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    lists: Mapped[list["TodoList"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+
+
+class TodoList(Base):
+    __tablename__ = "todo_lists"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user: Mapped["User"] = relationship(back_populates="lists")
+    items: Mapped[list["Todo"]] = relationship(back_populates="list", cascade="all, delete-orphan")
 
 
 class Todo(Base):
@@ -35,6 +48,10 @@ class Todo(Base):
         nullable=False,
     )
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    list_id: Mapped[int] = mapped_column(
+        ForeignKey("todo_lists.id", ondelete="CASCADE"), index=True, nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     user: Mapped["User"] = relationship(back_populates="todos")
+    list: Mapped["TodoList"] = relationship(back_populates="items")

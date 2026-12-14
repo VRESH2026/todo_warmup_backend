@@ -37,18 +37,14 @@ class UserOut(BaseModel):
         from_attributes = True
 
 
-class TaskCreate(BaseModel):
-    title: str = Field(min_length=1, max_length=255)
-    state: Literal["open", "done"] = "open"
-
-
-class TaskUpdate(BaseModel):
+class ItemUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=255)
     state: Literal["open", "done"] | None = None
 
 
-class TaskOut(BaseModel):
+class ItemOut(BaseModel):
     id: int
+    list_id: int
     title: str
     state: str
     created_at: datetime
@@ -60,6 +56,25 @@ class MessageResponse(BaseModel):
     message: str
 
 
-class TaskCreated(BaseModel):
-    message: str
-    task: TaskOut
+class ListCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+
+
+class ListRename(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+
+
+class ListOut(BaseModel):
+    id: int
+    name: str
+    item_count: int
+    created_at: datetime
+
+
+class ListDetail(ListOut):
+    items: list[ItemOut]
+
+
+class ItemCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=255)
+    state: Literal["open", "done"] = "open"
