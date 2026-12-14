@@ -66,12 +66,11 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
     _check_lockout(payload.email)
 
     user = db.query(User).filter(User.email == payload.email).first()
-    if user is None:
+    # Same status and message for an unknown email and a wrong password, so the
+    # response does not reveal whether an account exists.
+    if user is None or not verify_password(payload.password, user.hashed_password):
         _record_failure(payload.email)
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No account exists for that email")
-    if not verify_password(payload.password, user.hashed_password):
-        _record_failure(payload.email)
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect password")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect email or password")
 
     with _login_failures_lock:
         _login_failures.pop(payload.email, None)

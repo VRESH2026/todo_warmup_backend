@@ -67,4 +67,4 @@ The image runs as a non-root user and starts the app with `fastapi run`.
 
 ## Status
 
-Early stage. The database service is not set up yet; the `depends_on` block in `podman-compose.yml` is commented out until it is added.
+Early stage. Compose runs Postgres and the API on the shared `app-net` network; the API waits for Postgres to be healthy, then runs `alembic upgrade head` on startup.
