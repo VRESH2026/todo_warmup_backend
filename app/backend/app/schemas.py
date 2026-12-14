@@ -37,5 +37,29 @@ class UserOut(BaseModel):
         from_attributes = True
 
 
-MAX_BLOCKS = 100
-MAX_BLOCK_CHARS = 50_000
+class TaskCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=255)
+    state: Literal["open", "done"] = "open"
+
+
+class TaskUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=255)
+    state: Literal["open", "done"] | None = None
+
+
+class TaskOut(BaseModel):
+    id: int
+    title: str
+    state: str
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class MessageResponse(BaseModel):
+    message: str
+
+
+class TaskCreated(BaseModel):
+    message: str
+    task: TaskOut
