@@ -41,4 +41,4 @@ USER appuser
 
 EXPOSE 8040
 
-CMD ["sh", "-c", "exec fastapi run main.py --host 0.0.0.0 --port ${PORT:-8040}"]
+CMD ["sh", "-c", "alembic upgrade head && exec fastapi run main.py --host 0.0.0.0 --port ${PORT:-8040}"]

@@ -15,8 +15,18 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Items that were created outside any list have nowhere to live now.
-    op.execute("DELETE FROM todos WHERE list_id IS NULL")
+    # Items created outside any list move into a per-user "Unsorted" list instead of being deleted.
+    op.execute("""
+        INSERT INTO todo_lists (name, user_id)
+        SELECT DISTINCT 'Unsorted', user_id FROM todos WHERE list_id IS NULL
+    """)
+    op.execute("""
+        UPDATE todos SET list_id = (
+            SELECT MIN(l.id) FROM todo_lists l
+            WHERE l.user_id = todos.user_id AND l.name = 'Unsorted'
+        )
+        WHERE list_id IS NULL
+    """)
     op.alter_column('todos', 'list_id', existing_type=sa.Integer(), nullable=False)
 
 

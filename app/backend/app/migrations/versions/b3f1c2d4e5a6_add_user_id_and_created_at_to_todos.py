@@ -15,9 +15,13 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Pre-existing todos have no owner, so they can't satisfy the NOT NULL FK.
-    op.execute("DELETE FROM todos")
-    op.add_column('todos', sa.Column('user_id', sa.Integer(), nullable=False))
+    # Add nullable first so existing rows survive, then backfill and tighten.
+    op.add_column('todos', sa.Column('user_id', sa.Integer(), nullable=True))
+    # Pre-existing todos have no owner: assign them to the earliest user.
+    op.execute("UPDATE todos SET user_id = (SELECT MIN(id) FROM users) WHERE user_id IS NULL")
+    # Only possible if there are todos but no users at all; they cannot be owned by anyone.
+    op.execute("DELETE FROM todos WHERE user_id IS NULL")
+    op.alter_column('todos', 'user_id', existing_type=sa.Integer(), nullable=False)
     op.add_column('todos', sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False))
     op.create_index(op.f('ix_todos_user_id'), 'todos', ['user_id'], unique=False)
     op.create_foreign_key('fk_todos_user_id_users', 'todos', 'users', ['user_id'], ['id'], ondelete='CASCADE')
