@@ -1,16 +1,41 @@
 services:
-    backend:
-      build:
-        context: .
-        network: host
-      environment:
-        CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5020}
-      command: ["fastapi", "dev", "main.py", "--host", "0.0.0.0", "--port", "8040", "--reload"]
-      # TODO: re-add oncexthe DB engineer adds the db service
-      # depends_on:
-      #   db:
-      #     condition: service_healthy
-      ports:
-        - "8040:8040"
-      volumes:
-        - ./app/backend/app:/app
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-todo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-todo}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "127.0.0.1:5434:5432"
+
+  backend:
+    build:
+      context: .
+      network: host
+    environment:
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5030}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-todo}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-todo}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    command: ["fastapi", "dev", "main.py", "--host", "0.0.0.0", "--port", "8040", "--reload"]
+    # TODO: re-add oncexthe DB engineer adds the db service
+    # depends_on:
+    #   db:
+    #     condition: service_healthy
+    ports:
+      - "127.0.0.1:8040:8040"
+    volumes:
+      - ./app/backend/app:/app:ro
+
+volumes:
+  pgdata:
