@@ -8,3 +8,5 @@ if len(SECRET_KEY) < 32 or SECRET_KEY.lower().startswith("change-me"):
     raise RuntimeError("SECRET_KEY must be at least 32 characters and not a placeholder (`openssl rand -hex 32`).")
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "10080"))
+
+CORS_ORIGINS = [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "http://localhost:5030").split(",") if o.strip()]
