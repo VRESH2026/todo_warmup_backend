@@ -21,8 +21,23 @@ npm run dev              # http://localhost:5030
 All API calls - `/api/*` on the frontend's address. In dev, the Vite proxies them to `BACKEND_URL`. In production, the `vercel.json` rewrites them to the deployed backend.
 So because the browser never makes a cross-origin call (CORS setup may not be needed.)
 
+## Run in Docker
+Requires Docker only (no Node needed on your machine).
+
+```bash
+docker compose up --build    # http://localhost:5030
+```
+
+The image builds the app, then serves it with nginx. nginx forwards `/api/*` to `BACKEND_URL`, which defaults to the live backend `https://todo-warmup-backend.onrender.com`. To use a backend running on your own machine:
+
+```bash
+BACKEND_URL=http://host.docker.internal:8040 docker compose up --build
+```
+
+Without compose: `docker build -t todo-frontend .` then `docker run -p 5030:80 todo-frontend`.
+
 ## Deploy (Vercel)
-1. In `vercel.json`, replace `REPLACE-WITH-BACKEND-URL` with the host's backend.
+1. `vercel.json` already points `/api/*` at `https://todo-warmup-backend.onrender.com`. Change it if the backend moves.
 2. Import this repo in Vercel (framework: Vite). Build `npm run build` and output `dist`.
 
 ## Known issues
