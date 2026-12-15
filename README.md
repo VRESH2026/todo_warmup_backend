@@ -1,33 +1,53 @@
-# Todo Warmup Backend
+# Todo Warmup
 
-FastAPI backend for the Todo Warmup app, containerized with Podman.
+Todo Warmup monorepo: a FastAPI backend (`apps/backend`) and a React/Vite frontend (`apps/frontend`), containerized with Podman.
+
+## Features
+
+- Sign up, log in, log out; the session survives a refresh (token in localStorage) and signed-out users are sent to `/login`
+- Clear errors for empty fields, wrong credentials, duplicate accounts and login lockout
+- Lists: create, rename, delete (with confirmation); each shows its open-item count
+- Items: add, edit, mark done / not done, delete; done items are struck through and moved to the bottom
+- All / Open / Done filter, "Clear completed", automatic dark mode, keyboard friendly, mobile-first
 
 ## Tech stack
+
+**Backend**
 
 - Python 3.14
 - [FastAPI](https://fastapi.tiangolo.com/) (`fastapi[standard]`)
 - PostgreSQL 16 + SQLAlchemy + Alembic migrations
 - JWT auth (PyJWT) with bcrypt password hashing
+
+**Frontend**
+
+- React + Vite, served by nginx in the container
+
+**Tooling**
+
 - Podman / podman-compose
 
 ## Project structure
 
 ```
 .
-├── app/backend/app/
-│   ├── main.py            # FastAPI app, CORS, router registration
-│   ├── routers/
-│   │   ├── auth.py        # /auth: signup, login (with lockout)
-│   │   └── lists.py       # /lists: lists and their items
-│   ├── core/              # config (env), security (JWT, bcrypt)
-│   ├── db/                # SQLAlchemy engine/session and models
-│   ├── migrations/        # Alembic migrations
-│   ├── schemas.py         # Pydantic request/response models
-│   └── requirements.txt   # Python dependencies
-├── Containerfile          # Multi-stage image build
-├── podman-compose.yml     # Postgres + API on app-net
-├── .env.example
-└── .containerignore
+├── apps/
+│   ├── frontend/app/          # React + Vite UI, served by nginx in the container
+│   └── backend/
+│       ├── Containerfile      # Multi-stage image build
+│       ├── .containerignore
+│       └── app/
+│           ├── main.py        # FastAPI app, CORS, router registration
+│           ├── routers/
+│           │   ├── auth.py    # /auth: signup, login (with lockout)
+│           │   └── lists.py   # /lists: lists and their items
+│           ├── core/          # config (env), security (JWT, bcrypt)
+│           ├── db/            # SQLAlchemy engine/session and models
+│           ├── migrations/    # Alembic migrations
+│           ├── schemas.py     # Pydantic request/response models
+│           └── requirements.txt
+├── podman-compose.yml         # Postgres + API + frontend on app-net
+└── .env.example
 ```
 
 ## Getting started
@@ -38,17 +58,43 @@ FastAPI backend for the Todo Warmup app, containerized with Podman.
 podman-compose up --build
 ```
 
-The API is served at <http://localhost:8040>. The source directory is mounted into the container and the server runs with `--reload`, so code changes apply automatically.
+This starts Postgres, the API and the frontend:
+
+- Frontend: <http://localhost:5030>
+- API: <http://localhost:8040> (docs at <http://localhost:8040/docs>)
+
+The backend source directory is mounted into the container and the server runs with `--reload`, so code changes apply automatically. The frontend is a production build, so rebuild it with `podman-compose up --build frontend` after changing it.
 
 ### Without containers
 
+Backend (needs a running Postgres and the variables from `.env`):
+
 ```bash
-cd app/backend/app
+cd apps/backend/app
 python -m venv .venv
 .venv\Scripts\activate        # Windows (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements.txt
 fastapi dev main.py --port 8040
 ```
+
+Frontend (Node 18+), in a second terminal:
+
+```bash
+cd apps/frontend/app
+npm install
+cp .env.example .env     # set BACKEND_URL if the backend is not on http://localhost:8040
+npm run dev              # http://localhost:5173
+```
+
+### How the frontend reaches the API
+
+All API calls go to `/api/*` on the frontend's own address, so the browser never makes a cross-origin call:
+
+- **Vite dev server:** proxies `/api/*` to `BACKEND_URL`.
+- **Compose / container:** nginx forwards `/api/*` to `BACKEND_URL` (`http://backend:8040` in compose).
+- **Vercel:** `apps/frontend/app/vercel.json` rewrites `/api/*` to the deployed backend.
+
+CORS only matters if something calls the API directly from another origin.
 
 ## Configuration
 
@@ -59,7 +105,7 @@ Copy `.env.example` to `.env` and set the values. Compose refuses to start witho
 | `SECRET_KEY`                  | _required_              | JWT signing key, at least 32 chars, not `change-me...` (`openssl rand -hex 32`) |
 | `DATABASE_URL`                | _required_              | Postgres URL (set by compose); `postgres://` is mapped to psycopg 3 |
 | `POSTGRES_USER` / `POSTGRES_DB` / `POSTGRES_PASSWORD` | `todo` / `todo` / _required_ | Database credentials used by compose |
-| `CORS_ORIGINS`                | `http://localhost:5030` | Comma-separated allowed frontend origin(s)                         |
+| `CORS_ORIGINS`                | `http://localhost:5030,http://localhost:5173` | Comma-separated allowed frontend origin(s) (compose container and Vite dev server) |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `10080` (7 days)        | Lifetime of access tokens                                          |
 | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` / `DB_POOL_RECYCLE_SECONDS` | `5` / `10` / `1800` | Connection pool tuning |
 | `PORT`                        | `8040`                  | Port used by the production image                                  |
@@ -111,12 +157,23 @@ Interactive docs are available at <http://localhost:8040/docs> while the server 
 ## Production image
 
 ```bash
-podman build -t todo-warmup-backend -f Containerfile .
+podman build -t todo-warmup-backend -f apps/backend/Containerfile apps/backend
 podman run -p 8040:8040 todo-warmup-backend
 ```
 
 The image runs as a non-root user and starts the app with `fastapi run`.
 
+## Frontend image and deployment
+
+The frontend image builds the app and serves it with nginx, which forwards `/api/*` to `BACKEND_URL` (default `https://todo-warmup-backend.onrender.com`). To build it on its own:
+
+```bash
+podman build -t todo-warmup-frontend apps/frontend/app
+podman run -p 5030:80 -e BACKEND_URL=http://host.docker.internal:8040 todo-warmup-frontend
+```
+
+**Vercel:** import this repo, set the root directory to `apps/frontend/app`, framework Vite, build command `npm run build`, output `dist`. `vercel.json` points `/api/*` at `https://todo-warmup-backend.onrender.com`.
+
 ## Status
 
-Compose runs Postgres and the API on the shared `app-net` network; the API waits for Postgres to be healthy, then runs `alembic upgrade head` on startup.
+Compose runs Postgres, the API and the frontend on the shared `app-net` network (the frontend is at <http://localhost:5030> and proxies `/api` to the backend); the API waits for Postgres to be healthy, then runs `alembic upgrade head` on startup.

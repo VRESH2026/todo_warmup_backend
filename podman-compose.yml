@@ -19,10 +19,11 @@ services:
 
   backend:
     build:
-      context: .
+      context: ./apps/backend
+      dockerfile: Containerfile
       network: host
     environment:
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5030}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5030,http://localhost:5173}
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
       DATABASE_URL: postgresql://${POSTGRES_USER:-todo}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-todo}
     cap_drop:
@@ -38,7 +39,21 @@ services:
     ports:
       - "127.0.0.1:8040:8040"
     volumes:
-      - ./app/backend/app:/app:ro
+      - ./apps/backend/app:/app:ro
+
+  frontend:
+    build:
+      context: ./apps/frontend/app
+      network: host
+    environment:
+      # Browser calls /api on this container; nginx forwards it to the backend service
+      BACKEND_URL: http://backend:8040
+    depends_on:
+      - backend
+    networks:
+      - app-net
+    ports:
+      - "127.0.0.1:5030:80"
 
 networks:
   app-net:

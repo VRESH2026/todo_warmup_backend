@@ -9,4 +9,4 @@ if len(SECRET_KEY) < 32 or SECRET_KEY.lower().startswith("change-me"):
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "10080"))
 
-CORS_ORIGINS = [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "http://localhost:5030").split(",") if o.strip()]
+CORS_ORIGINS = [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "http://localhost:5030,http://localhost:5173").split(",") if o.strip()]
