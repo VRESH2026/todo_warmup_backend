@@ -9,6 +9,7 @@ Todo Warmup monorepo: a FastAPI backend (`apps/backend`) and a React/Vite fronte
 - Lists: create, rename, delete (with confirmation); each shows its open-item count
 - Items: add, edit, mark done / not done, delete; done items are struck through and moved to the bottom
 - Optional dates on items, with overdue open items highlighted
+- Reorder items by drag and drop (or the up/down buttons); the order is saved per list
 - All / Open / Done filter, "Clear completed", a saved System/Light/Dark theme, keyboard friendly, mobile-first
 
 ## Tech stack
@@ -48,6 +49,7 @@ Todo Warmup monorepo: a FastAPI backend (`apps/backend`) and a React/Vite fronte
 │           ├── schemas.py     # Pydantic request/response models
 │           └── requirements.txt
 ├── podman-compose.yml         # Postgres + API + frontend on app-net
+├── podman-compose.dev.yml     # Dev-only frontend with live reload (Vite)
 └── .env.example
 ```
 
@@ -66,7 +68,22 @@ This starts Postgres, the API and the frontend:
 - Frontend: <http://localhost:5030>
 - API: <http://localhost:8040> (docs at <http://localhost:8040/docs>)
 
-The backend source directory is mounted into the container and the server runs with `--reload`, so code changes apply automatically. The frontend is a production build, so rebuild it with `podman-compose up --build frontend` after changing it.
+The backend source directory is mounted into the container and the server runs with `--reload`, so code changes apply automatically. The frontend here is a production build, so rebuild it with `podman-compose up --build frontend` after changing it.
+
+#### Frontend live reload (dev)
+
+To see frontend changes immediately without rebuilding, use the dev compose file. It runs the Vite dev server with `apps/frontend/app` mounted into the container, and leaves the production setup untouched:
+
+```bash
+podman-compose -f podman-compose.yml -f podman-compose.dev.yml up db backend frontend-dev
+```
+
+Open <http://localhost:5030>. Edits to files in `apps/frontend/app/src` reload in the browser as you save. Notes:
+
+- Name the services explicitly as above. This starts `frontend-dev` instead of the nginx `frontend`. Both use port 5030, so if the production `frontend` is already running, stop it first (`podman stop todo_warmup_backend_frontend_1`) or you will get a "address already in use" error.
+- `npm ci` runs each time `frontend-dev` starts, so startup takes a little longer than the production image.
+- Vite polls for file changes (`server.watch.usePolling` in `vite.config.js`) because file events don't reliably cross the container mount on Windows.
+- After changing `package.json`, restart the `frontend-dev` container to install new dependencies.
 
 ### Without containers
 

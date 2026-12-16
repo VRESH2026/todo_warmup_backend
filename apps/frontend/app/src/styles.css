@@ -100,6 +100,7 @@ input:focus { border-color: var(--ink); outline: none; }
   .row-main, .check { flex-basis: 100%; }
   .edit { flex-wrap: wrap; }
   .edit input { flex-basis: 100%; }
+  .edit .date-field { flex-basis: 100%; }
 }
 
 .top-actions, .auth-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -119,3 +120,9 @@ input:focus { border-color: var(--ink); outline: none; }
 @media (max-width: 520px) {
   .add-item > input, .edit { flex-basis: 100%; }
 }
+
+/* Reordering items */
+.grip { background: none; border: 0; cursor: grab; color: var(--muted, #888); padding: 6px 8px 6px 0; font-size: 20px; line-height: 1; touch-action: none; user-select: none; }
+.grip:hover, .grip:focus-visible { color: var(--ink); }
+.row.dragging { position: relative; z-index: 2; opacity: 0.95; border-color: var(--accent); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
+.row.dragging .grip { cursor: grabbing; }

@@ -1,8 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import {
+  DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors,
+} from '@dnd-kit/core'
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
+import { CSS } from '@dnd-kit/utilities'
 import { api } from './api'
 import { Confirm, Header } from './ui'
 import { formatDueDate, isOverdue, localDate } from './dates'
+import { reorderIds } from './order'
 
 const FILTERS = ['All', 'Open', 'Done']
 
@@ -16,6 +23,11 @@ export default function ListView() {
   const [editing, setEditing] = useState(null) // { id, title, dueDate, originalDueDate }
   const [filter, setFilter] = useState('All')
   const [clearing, setClearing] = useState(false)
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
 
   async function load() {
     try { setList(await api(`/lists/${id}`)) } catch (e) { setError(e.message); setList(false) }
@@ -67,6 +79,18 @@ export default function ListView() {
   const done = list.items.filter((i) => i.state === 'done')
   const shown = filter === 'Open' ? open : filter === 'Done' ? done : [...open, ...done]
 
+  // Reorder within a state group (done items stay below open ones), then save the full order.
+  async function onDragEnd({ active, over }) {
+    if (!over) return
+    const ids = reorderIds(list.items, filter, active.id, over.id)
+    if (!ids) return
+    const previous = list
+    const byId = new Map(list.items.map((x) => [x.id, x]))
+    setList({ ...list, items: ids.map((x) => byId.get(x)) })
+    try { await api(`/lists/${id}/items/order`, { method: 'PUT', body: { item_ids: ids } }); setError('') }
+    catch (e) { setList(previous); setError(e.message); load() }
+  }
+
   return (
     <>
       <Header />
@@ -80,6 +104,7 @@ export default function ListView() {
           <label className="date-field">Due date (optional)
             <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           </label>
+          {dueDate && <button type="button" className="btn ghost sm" onClick={() => setDueDate('')}>Remove date</button>}
           <button className="btn primary">Add</button>
         </form>
         {error && <p className="error" role="alert">{error}</p>}
@@ -99,48 +124,66 @@ export default function ListView() {
         {list.items.length === 0 ? <p className="empty">Nothing here yet. Add your first item above.</p>
           : shown.length === 0 ? <p className="empty">No {filter.toLowerCase()} items.</p>
           : (
-            <ul className="rows">
-              {shown.map((i) => {
-                const overdue = isOverdue(i, today)
-                return (
-                <li key={i.id} className={'row item' + (i.state === 'done' ? ' done' : overdue ? ' overdue' : '')}>
-                  {editing?.id === i.id ? (
-                    <form className="edit" onSubmit={save}>
-                      <input value={editing.title} autoFocus aria-label="Item text"
-                        onChange={(e) => setEditing({ ...editing, title: e.target.value })}
-                        onKeyDown={(e) => e.key === 'Escape' && setEditing(null)} />
-                      <label className="date-field">Due date (optional)
-                        <input type="date" value={editing.dueDate}
-                          onChange={(e) => setEditing({ ...editing, dueDate: e.target.value })}
-                          onKeyDown={(e) => e.key === 'Escape' && setEditing(null)} />
-                      </label>
-                      <button className="btn primary sm">Save</button>
-                      <button type="button" className="btn sm" onClick={() => setEditing(null)}>Cancel</button>
-                    </form>
-                  ) : (
-                    <>
-                      <label className="check">
-                        <input type="checkbox" checked={i.state === 'done'} onChange={() => toggle(i)}
-                          aria-label={`Mark "${i.title}" as ${i.state === 'done' ? 'not done' : 'done'}`} />
-                        <span className="box" />
-                        <span className="item-copy">
-                          <span className="text">{i.title}</span>
-                          {i.due_date && <time className="item-due" dateTime={i.due_date}>
-                            {overdue ? 'Overdue: ' : 'Due: '}{formatDueDate(i.due_date)}
-                          </time>}
-                        </span>
-                      </label>
-                      <button className="btn ghost sm" onClick={() => setEditing({ id: i.id, title: i.title, dueDate: i.due_date || '', originalDueDate: i.due_date || '' })}>Edit</button>
-                      <button className="btn ghost sm danger" onClick={() => del(i)} aria-label={`Delete "${i.title}"`}>Delete</button>
-                    </>
-                  )}
-                </li>
-                )
-              })}
-            </ul>
+            <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd}>
+              <SortableContext items={shown.map((x) => x.id)} strategy={verticalListSortingStrategy}>
+                <ul className="rows">
+                  {shown.map((i) => {
+                    const overdue = isOverdue(i, today)
+                    return (
+                    <SortableRow key={i.id} id={i.id} disabled={editing?.id === i.id}
+                      className={'row item' + (i.state === 'done' ? ' done' : overdue ? ' overdue' : '')}>
+                      {(handle) => editing?.id === i.id ? (
+                        <form className="edit" onSubmit={save}>
+                          <input value={editing.title} autoFocus aria-label="Item text"
+                            onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+                            onKeyDown={(e) => e.key === 'Escape' && setEditing(null)} />
+                          <label className="date-field">Due date (optional)
+                            <input type="date" value={editing.dueDate}
+                              onChange={(e) => setEditing({ ...editing, dueDate: e.target.value })}
+                              onKeyDown={(e) => e.key === 'Escape' && setEditing(null)} />
+                          </label>
+                          {editing.dueDate && <button type="button" className="btn ghost sm" onClick={() => setEditing({ ...editing, dueDate: '' })}>Remove date</button>}
+                          <button className="btn primary sm">Save</button>
+                          <button type="button" className="btn sm" onClick={() => setEditing(null)}>Cancel</button>
+                        </form>
+                      ) : (
+                        <>
+                          <button type="button" className="grip" aria-label={`Reorder "${i.title}"`} title="Drag to reorder" {...handle}>⠿</button>
+                          <label className="check">
+                            <input type="checkbox" checked={i.state === 'done'} onChange={() => toggle(i)}
+                              aria-label={`Mark "${i.title}" as ${i.state === 'done' ? 'not done' : 'done'}`} />
+                            <span className="box" />
+                            <span className="item-copy">
+                              <span className="text">{i.title}</span>
+                              {i.due_date && <time className="item-due" dateTime={i.due_date}>
+                                {overdue ? 'Overdue: ' : 'Due: '}{formatDueDate(i.due_date)}
+                              </time>}
+                            </span>
+                          </label>
+                          <button className="btn ghost sm" onClick={() => setEditing({ id: i.id, title: i.title, dueDate: i.due_date || '', originalDueDate: i.due_date || '' })}>Edit</button>
+                          <button className="btn ghost sm danger" onClick={() => del(i)} aria-label={`Delete "${i.title}"`}>Delete</button>
+                        </>
+                      )}
+                    </SortableRow>
+                    )
+                  })}
+                </ul>
+              </SortableContext>
+            </DndContext>
           )}
       </main>
       {clearing && <Confirm text={`Delete ${done.length} completed item(s)?`} onYes={clearDone} onNo={() => setClearing(false)} />}
     </>
+  )
+}
+
+// One draggable row. The handle (grip button) carries the drag listeners so the checkbox and buttons stay clickable.
+function SortableRow({ id, disabled, className, children }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled })
+  const style = { transform: CSS.Translate.toString(transform), transition }
+  return (
+    <li ref={setNodeRef} style={style} className={className + (isDragging ? ' dragging' : '')}>
+      {children({ ...attributes, ...listeners })}
+    </li>
   )
 }
