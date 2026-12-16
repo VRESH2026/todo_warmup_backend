@@ -8,7 +8,8 @@ Todo Warmup monorepo: a FastAPI backend (`apps/backend`) and a React/Vite fronte
 - Clear errors for empty fields, wrong credentials, duplicate accounts and login lockout
 - Lists: create, rename, delete (with confirmation); each shows its open-item count
 - Items: add, edit, mark done / not done, delete; done items are struck through and moved to the bottom
-- All / Open / Done filter, "Clear completed", automatic dark mode, keyboard friendly, mobile-first
+- Optional dates on items, with overdue open items highlighted
+- All / Open / Done filter, "Clear completed", a saved System/Light/Dark theme, keyboard friendly, mobile-first
 
 ## Tech stack
 
@@ -54,6 +55,8 @@ Todo Warmup monorepo: a FastAPI backend (`apps/backend`) and a React/Vite fronte
 
 ### With Podman (recommended)
 
+From the repository root, copy `.env.example` to `.env` (`cp .env.example .env`, or `Copy-Item .env.example .env` in PowerShell). Replace `POSTGRES_PASSWORD` and `SECRET_KEY` with two different values, generated separately with `openssl rand -hex 32`. Then run:
+
 ```bash
 podman-compose up --build
 ```
@@ -67,13 +70,14 @@ The backend source directory is mounted into the container and the server runs w
 
 ### Without containers
 
-Backend (needs a running Postgres and the variables from `.env`):
+Backend: Start PostgreSQL and create the database first. Set `DATABASE_URL` and `SECRET_KEY` in the terminal you will use for both Alembic and FastAPI. Compose reads the project `.env` automatically, but these commands need the variables in their environment.
 
 ```bash
 cd apps/backend/app
 python -m venv .venv
 .venv\Scripts\activate        # Windows (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements.txt
+alembic upgrade head
 fastapi dev main.py --port 8040
 ```
 
@@ -144,13 +148,13 @@ Notes:
 | GET    | `/lists/{list_id}`              | One list with its `items`                                |
 | PATCH  | `/lists/{list_id}`              | Rename a list. Body: `name`                              |
 | DELETE | `/lists/{list_id}`              | Delete a list (and its items)                            |
-| POST   | `/lists/{list_id}/items`        | Add an item. Body: `title`, optional `state`. `201`      |
+| POST   | `/lists/{list_id}/items`        | Add an item. Body: `title`, optional `state` and `due_date`. `201`      |
 | GET    | `/lists/{list_id}/items`        | List the items in a list                                 |
 | GET    | `/lists/{list_id}/items/{item_id}` | Get one item                                          |
-| PATCH  | `/lists/{list_id}/items/{item_id}` | Update `title` and/or `state` (null not allowed, `422`) |
+| PATCH  | `/lists/{list_id}/items/{item_id}` | Update `title`, `state`, or `due_date`; only the date can be null |
 | DELETE | `/lists/{list_id}/items/{item_id}` | Delete an item                                        |
 
-Names and titles are 1 to 255 characters.
+Names and titles are 1 to 255 characters. Due dates use `YYYY-MM-DD`. Omit the date in an update to keep it, or pass `null` to clear it.
 
 Interactive docs are available at <http://localhost:8040/docs> while the server is running.
 

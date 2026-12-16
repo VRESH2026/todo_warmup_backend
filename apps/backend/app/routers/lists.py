@@ -75,7 +75,7 @@ def delete_list(list_id: int, user: User = Depends(get_current_user), db: Sessio
 @router.post("/{list_id}/items", response_model=ItemOut, status_code=status.HTTP_201_CREATED)
 def add_item(list_id: int, body: ItemCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     lst = _get_owned(db, user, list_id)
-    item = Todo(title=body.title, state=body.state, user_id=user.id, list_id=lst.id)
+    item = Todo(title=body.title, state=body.state, due_date=body.due_date, user_id=user.id, list_id=lst.id)
     db.add(item)
     db.commit()
     db.refresh(item)
@@ -108,7 +108,7 @@ def update_item(
 ):
     item = _get_item(db, user, list_id, item_id)
     for field, value in body.model_dump(exclude_unset=True).items():
-        if value is None:
+        if value is None and field != "due_date":
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"{field} cannot be null")
         setattr(item, field, value)
     db.commit()

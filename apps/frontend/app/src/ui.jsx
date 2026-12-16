@@ -1,6 +1,22 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { clearToken } from './api'
+
+import { getTheme, setTheme } from './theme'
+
+export function ThemeControl() {
+  const [theme, setChoice] = useState(() => document.documentElement.dataset.theme || getTheme())
+  return (
+    <label className="theme-control">
+      Theme
+      <select value={theme} onChange={(e) => { setTheme(e.target.value); setChoice(e.target.value) }}>
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </label>
+  )
+}
 
 export function Header() {
   function logout() {
@@ -10,7 +26,10 @@ export function Header() {
   return (
     <header className="top">
       <Link to="/" className="logo sm">to<span>do.</span></Link>
-      <button className="btn ghost sm light" onClick={logout}>Log out</button>
+      <div className="top-actions">
+        <ThemeControl />
+        <button className="btn ghost sm light" onClick={logout}>Log out</button>
+      </div>
     </header>
   )
 }

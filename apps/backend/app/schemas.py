@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 from urllib.parse import urlparse
 
@@ -37,9 +37,18 @@ class UserOut(BaseModel):
         from_attributes = True
 
 
+def validate_due_date(value: object) -> object:
+    if value is None or (isinstance(value, str) and len(value) == 10 and value[4] == value[7] == "-"):
+        return value
+    raise ValueError("Use YYYY-MM-DD for a due date")
+
+
 class ItemUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=255)
     state: Literal["open", "done"] | None = None
+    due_date: date | None = None
+
+    _validate_due_date = field_validator("due_date", mode="before")(validate_due_date)
 
 
 class ItemOut(BaseModel):
@@ -47,6 +56,7 @@ class ItemOut(BaseModel):
     list_id: int
     title: str
     state: str
+    due_date: date | None
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -78,3 +88,6 @@ class ListDetail(ListOut):
 class ItemCreate(BaseModel):
     title: str = Field(min_length=1, max_length=255)
     state: Literal["open", "done"] = "open"
+    due_date: date | None = None
+
+    _validate_due_date = field_validator("due_date", mode="before")(validate_due_date)
