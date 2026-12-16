@@ -6,6 +6,9 @@ import Auth from './Auth'
 import Lists from './Lists'
 import ListView from './ListView'
 import './styles.css'
+import { applyTheme, getTheme } from './theme'
+
+applyTheme(getTheme())
 
 const Private = ({ children }) => (getToken() ? children : <Navigate to="/login" replace />)
 const Public = ({ children }) => (getToken() ? <Navigate to="/" replace /> : children)

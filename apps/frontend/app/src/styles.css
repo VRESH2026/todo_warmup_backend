@@ -1,4 +1,7 @@
 :root {
+  color-scheme: light;
+  --overdue-ink: #912018;
+  --overdue-bg: #FFF0EE;
   --ink: #111111;      /* Ink black */
   --paper: #F5F3EE;    /* Bone white */
   --accent: #FF5A1F;   /* Blaze orange */
@@ -7,8 +10,9 @@
   --danger: #D92D20;   /* Signal red */
   --card: #FFFFFF;
 }
+:root[data-theme="dark"] { color-scheme: dark; --ink: #F5F3EE; --paper: #111111; --line: #2C2B28; --muted: #9A968C; --card: #1B1A18; --overdue-ink: #FFB4AB; --overdue-bg: #442420; }
 @media (prefers-color-scheme: dark) {
-  :root { --ink: #F5F3EE; --paper: #111111; --line: #2C2B28; --muted: #9A968C; --card: #1B1A18; }
+  :root:not([data-theme]) { color-scheme: dark; --ink: #F5F3EE; --paper: #111111; --line: #2C2B28; --muted: #9A968C; --card: #1B1A18; --overdue-ink: #FFB4AB; --overdue-bg: #442420; }
 }
 * { box-sizing: border-box; }
 body {
@@ -96,4 +100,22 @@ input:focus { border-color: var(--ink); outline: none; }
   .row-main, .check { flex-basis: 100%; }
   .edit { flex-wrap: wrap; }
   .edit input { flex-basis: 100%; }
+}
+
+.top-actions, .auth-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.auth-heading { align-items: baseline; }
+.theme-control { display: flex; align-items: center; gap: 6px; margin: 0; }
+.theme-control select { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 5px; }
+.top .theme-control select { color-scheme: dark; color: #F5F3EE; background: #232323; border-color: #767676; }
+.add-item { align-items: end; flex-wrap: wrap; }
+.add-item > input { flex: 1 1 12rem; }
+.date-field { margin: 0; }
+.date-field input[type=date] { width: auto; min-width: 0; margin-top: 3px; }
+.edit .date-field input[type=date] { margin-top: 3px; }
+.item-copy { display: grid; min-width: 0; }
+.item-due { color: var(--muted); font-size: .8em; }
+.item.overdue { border-color: var(--overdue-ink); background: var(--overdue-bg); }
+.item.overdue .item-due { color: var(--overdue-ink); font-weight: 700; }
+@media (max-width: 520px) {
+  .add-item > input, .edit { flex-basis: 100%; }
 }
