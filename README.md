@@ -55,6 +55,8 @@ Todo Warmup monorepo: a FastAPI backend (`apps/backend`) and a React/Vite fronte
 
 ### With Podman (recommended)
 
+From the repository root, copy `.env.example` to `.env` (`cp .env.example .env`, or `Copy-Item .env.example .env` in PowerShell). Replace `POSTGRES_PASSWORD` and `SECRET_KEY` with two different values, generated separately with `openssl rand -hex 32`. Then run:
+
 ```bash
 podman-compose up --build
 ```
@@ -68,13 +70,14 @@ The backend source directory is mounted into the container and the server runs w
 
 ### Without containers
 
-Backend (needs a running Postgres and the variables from `.env`):
+Backend: Start PostgreSQL and create the database first. Set `DATABASE_URL` and `SECRET_KEY` in the terminal you will use for both Alembic and FastAPI. Compose reads the project `.env` automatically, but these commands need the variables in their environment.
 
 ```bash
 cd apps/backend/app
 python -m venv .venv
 .venv\Scripts\activate        # Windows (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements.txt
+alembic upgrade head
 fastapi dev main.py --port 8040
 ```
 
