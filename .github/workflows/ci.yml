@@ -33,6 +33,9 @@ jobs:
           cache-dependency-path: apps/backend/app/requirements*.txt
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q
+      - name: Migration / due-date integration test (repo root)
+        working-directory: .
+        run: python -m pytest tests -q
 
   frontend:
     runs-on: ubuntu-latest

@@ -10,6 +10,8 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       setupFiles: './src/test/setup.js',
       globals: true,
+      // dates.test.js uses node:test and is run by `npm run test:node`.
+      exclude: ['**/node_modules/**', 'src/dates.test.js'],
     },
     server: {
       proxy: {

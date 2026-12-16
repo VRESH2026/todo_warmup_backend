@@ -7,8 +7,9 @@
     "dev": "vite --port 5030",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "test": "vitest run && npm run test:node",
+    "test:watch": "vitest",
+    "test:node": "node --test src/dates.test.js"
   },
   "dependencies": {
     "react": "^18.3.1",
