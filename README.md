@@ -8,7 +8,8 @@ Todo Warmup monorepo: a FastAPI backend (`apps/backend`) and a React/Vite fronte
 - Clear errors for empty fields, wrong credentials, duplicate accounts and login lockout
 - Lists: create, rename, delete (with confirmation); each shows its open-item count
 - Items: add, edit, mark done / not done, delete; done items are struck through and moved to the bottom
-- All / Open / Done filter, "Clear completed", automatic dark mode, keyboard friendly, mobile-first
+- Optional dates on items, with overdue open items highlighted
+- All / Open / Done filter, "Clear completed", a saved System/Light/Dark theme, keyboard friendly, mobile-first
 
 ## Tech stack
 
@@ -144,13 +145,13 @@ Notes:
 | GET    | `/lists/{list_id}`              | One list with its `items`                                |
 | PATCH  | `/lists/{list_id}`              | Rename a list. Body: `name`                              |
 | DELETE | `/lists/{list_id}`              | Delete a list (and its items)                            |
-| POST   | `/lists/{list_id}/items`        | Add an item. Body: `title`, optional `state`. `201`      |
+| POST   | `/lists/{list_id}/items`        | Add an item. Body: `title`, optional `state` and `due_date`. `201`      |
 | GET    | `/lists/{list_id}/items`        | List the items in a list                                 |
 | GET    | `/lists/{list_id}/items/{item_id}` | Get one item                                          |
-| PATCH  | `/lists/{list_id}/items/{item_id}` | Update `title` and/or `state` (null not allowed, `422`) |
+| PATCH  | `/lists/{list_id}/items/{item_id}` | Update `title`, `state`, or `due_date`; only the date can be null |
 | DELETE | `/lists/{list_id}/items/{item_id}` | Delete an item                                        |
 
-Names and titles are 1 to 255 characters.
+Names and titles are 1 to 255 characters. Due dates use `YYYY-MM-DD`. Omit the date in an update to keep it, or pass `null` to clear it.
 
 Interactive docs are available at <http://localhost:8040/docs> while the server is running.
 
