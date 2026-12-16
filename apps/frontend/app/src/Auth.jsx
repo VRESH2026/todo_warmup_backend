@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, setToken } from './api'
+import { ThemeControl } from './ui'
 
 export default function Auth({ mode }) {
   const signup = mode === 'signup'
@@ -34,7 +35,10 @@ export default function Auth({ mode }) {
 
   return (
     <main className="auth">
-      <h1 className="logo">to<span>do.</span></h1>
+      <div className="auth-heading">
+        <h1 className="logo">to<span>do.</span></h1>
+        <ThemeControl />
+      </div>
       <form className="card" onSubmit={submit} noValidate>
         <h2>{signup ? 'Create your account' : 'Welcome back'}</h2>
         {error && <p className="error" role="alert">{error}</p>}
