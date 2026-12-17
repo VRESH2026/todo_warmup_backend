@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors,
@@ -23,6 +23,8 @@ export default function ListView() {
   const [editing, setEditing] = useState(null) // { id, title, dueDate, originalDueDate }
   const [filter, setFilter] = useState('All')
   const [clearing, setClearing] = useState(false)
+  const saveQueue = useRef(Promise.resolve())
+  const pendingSaves = useRef(0)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
@@ -84,11 +86,18 @@ export default function ListView() {
     if (!over) return
     const ids = reorderIds(list.items, filter, active.id, over.id)
     if (!ids) return
-    const previous = list
     const byId = new Map(list.items.map((x) => [x.id, x]))
     setList({ ...list, items: ids.map((x) => byId.get(x)) })
-    try { await api(`/lists/${id}/items/order`, { method: 'PUT', body: { item_ids: ids } }); setError('') }
-    catch (e) { setList(previous); setError(e.message); load() }
+    // Save one reorder at a time, in drag order, so a slow older save can't land after a newer one.
+    pendingSaves.current += 1
+    saveQueue.current = saveQueue.current.then(async () => {
+      try { await api(`/lists/${id}/items/order`, { method: 'PUT', body: { item_ids: ids } }); setError('') }
+      catch (e) {
+        setError(e.message)
+        // Only resync once the queue is drained; a later queued save will set the order itself.
+        if (pendingSaves.current === 1) load()
+      } finally { pendingSaves.current -= 1 }
+    })
   }
 
   return (

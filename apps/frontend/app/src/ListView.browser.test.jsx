@@ -80,6 +80,59 @@ describe('ListView drag and drop (real browser)', () => {
     expect(JSON.parse(putCall()[1].body)).toEqual({ item_ids: [2, 1, 3] })
   })
 
+  it('saves one reorder at a time and the final order survives a refresh', async () => {
+    // Stateful fake server: the first PUT is held open until we release it.
+    const server = { order: [1, 2, 3] }
+    let inFlight = 0
+    let maxInFlight = 0
+    let release
+    const gate = new Promise((r) => { release = r })
+    const puts = []
+    fetchMock.mockImplementation(async (url, opts = {}) => {
+      if (opts.method === 'PUT') {
+        const ids = JSON.parse(opts.body).item_ids
+        puts.push(ids)
+        inFlight += 1
+        maxInFlight = Math.max(maxInFlight, inFlight)
+        if (puts.length === 1) await gate
+        server.order = ids
+        inFlight -= 1
+        return { ok: true, status: 200, json: async () => ids }
+      }
+      const byId = new Map(list.items.map((x) => [x.id, x]))
+      return { ok: true, status: 200, json: async () => ({ ...list, items: server.order.map((x) => byId.get(x)) }) }
+    })
+
+    const screen = await renderView()
+    await expect.element(screen.getByText('First')).toBeVisible()
+
+    // Drag 1: First -> after Third (first save is now stuck on the gate).
+    await drag(screen.getByRole('button', { name: 'Reorder "First"' }).element(), screen.getByText('Third').element())
+    await vi.waitFor(() => expect(puts).toHaveLength(1))
+    expect(titles(screen)).toEqual(['Second', 'Third', 'First'])
+
+    // Drag 2 happens while save 1 is still pending: Third -> onto Second.
+    await drag(screen.getByRole('button', { name: 'Reorder "Third"' }).element(), screen.getByText('Second').element())
+    expect(titles(screen)).toEqual(['Third', 'Second', 'First'])
+    expect(puts).toHaveLength(1) // second save must wait for the first
+
+    release()
+    await vi.waitFor(() => expect(puts).toHaveLength(2))
+    await vi.waitFor(() => expect(inFlight).toBe(0))
+    expect(maxInFlight).toBe(1)
+    expect(puts).toEqual([[2, 3, 1], [3, 2, 1]])
+    expect(server.order).toEqual([3, 2, 1])
+
+    // "Refresh": throw the view away and load again from the server.
+    await screen.rerender(
+      <MemoryRouter key="refreshed" initialEntries={['/lists/7']}>
+        <Routes><Route path="/lists/:id" element={<ListView />} /></Routes>
+      </MemoryRouter>,
+    )
+    await expect.element(screen.getByText('First')).toBeVisible()
+    await vi.waitFor(() => expect(titles(screen)).toEqual(['Third', 'Second', 'First']))
+  })
+
   it('puts the order back and shows the error when saving fails', async () => {
     fetchMock.mockImplementation(async (url, opts = {}) => opts.method === 'PUT'
       ? { ok: false, status: 409, json: async () => ({ detail: 'The list changed. Reload and try again.' }) }
