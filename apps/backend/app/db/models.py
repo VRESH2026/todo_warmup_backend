@@ -52,6 +52,7 @@ class Todo(Base):
         ForeignKey("todo_lists.id", ondelete="CASCADE"), index=True, nullable=False
     )
     due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     user: Mapped["User"] = relationship(back_populates="todos")

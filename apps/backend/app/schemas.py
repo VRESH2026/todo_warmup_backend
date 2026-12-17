@@ -57,6 +57,7 @@ class ItemOut(BaseModel):
     title: str
     state: str
     due_date: date | None
+    position: int
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -91,3 +92,7 @@ class ItemCreate(BaseModel):
     due_date: date | None = None
 
     _validate_due_date = field_validator("due_date", mode="before")(validate_due_date)
+
+
+class ItemOrder(BaseModel):
+    item_ids: list[int]

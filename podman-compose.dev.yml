@@ -1,0 +1,23 @@
+# Dev-only frontend with live reload. Leaves podman-compose.yml (prod) untouched.
+#
+# Run (starts db, backend and the dev frontend; the nginx "frontend" is not started):
+#   podman-compose -f podman-compose.yml -f podman-compose.dev.yml up db backend frontend-dev
+#
+# Open http://localhost:5030
+services:
+  frontend-dev:
+    image: node:20-alpine
+    working_dir: /app
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+    environment:
+      # Vite's /api proxy (vite.config.js) reads this
+      BACKEND_URL: http://backend:8040
+    depends_on:
+      - backend
+    networks:
+      - app-net
+    ports:
+      - "127.0.0.1:5030:5030"
+    volumes:
+      - ./apps/frontend/app:/app
+      - /app/node_modules   # keep the container's own node_modules

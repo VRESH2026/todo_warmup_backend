@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from core.security import get_current_user, get_db
 from db.models import Todo, TodoList, User
-from schemas import ItemCreate, ItemOut, ItemUpdate, ListCreate, ListDetail, ListOut, ListRename, MessageResponse, ItemOut
+from schemas import ItemCreate, ItemOut, ItemUpdate, ListCreate, ListDetail, ListOut, ListRename, MessageResponse, ItemOrder
 
 router = APIRouter(prefix="/lists", tags=["lists"])
 
@@ -49,7 +49,7 @@ def get_lists(user: User = Depends(get_current_user), db: Session = Depends(get_
 @router.get("/{list_id}", response_model=ListDetail)
 def get_list(list_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     lst = _get_owned(db, user, list_id)
-    items = db.scalars(select(Todo).where(Todo.list_id == lst.id).order_by(Todo.id)).all()
+    items = db.scalars(select(Todo).where(Todo.list_id == lst.id).order_by(Todo.position, Todo.id)).all()
     return ListDetail(
         id=lst.id, name=lst.name, item_count=len(items), created_at=lst.created_at,
         items=[ItemOut.model_validate(i) for i in items],
@@ -75,7 +75,11 @@ def delete_list(list_id: int, user: User = Depends(get_current_user), db: Sessio
 @router.post("/{list_id}/items", response_model=ItemOut, status_code=status.HTTP_201_CREATED)
 def add_item(list_id: int, body: ItemCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     lst = _get_owned(db, user, list_id)
-    item = Todo(title=body.title, state=body.state, due_date=body.due_date, user_id=user.id, list_id=lst.id)
+    last = db.scalar(select(func.max(Todo.position)).where(Todo.list_id == lst.id))
+    item = Todo(
+        title=body.title, state=body.state, due_date=body.due_date, user_id=user.id, list_id=lst.id,
+        position=0 if last is None else last + 1,
+    )
     db.add(item)
     db.commit()
     db.refresh(item)
@@ -93,7 +97,21 @@ def _get_item(db: Session, user: User, list_id: int, item_id: int) -> Todo:
 @router.get("/{list_id}/items", response_model=list[ItemOut])
 def get_items(list_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     lst = _get_owned(db, user, list_id)
-    return db.scalars(select(Todo).where(Todo.list_id == lst.id).order_by(Todo.id)).all()
+    return db.scalars(select(Todo).where(Todo.list_id == lst.id).order_by(Todo.position, Todo.id)).all()
+
+
+@router.put("/{list_id}/items/order", response_model=list[ItemOut])
+def reorder_items(
+    list_id: int, body: ItemOrder, user: User = Depends(get_current_user), db: Session = Depends(get_db),
+):
+    lst = _get_owned(db, user, list_id)
+    items = {i.id: i for i in db.scalars(select(Todo).where(Todo.list_id == lst.id))}
+    if len(body.item_ids) != len(set(body.item_ids)) or set(body.item_ids) != set(items):
+        raise HTTPException(status.HTTP_409_CONFLICT, "The list changed. Reload and try again.")
+    for position, item_id in enumerate(body.item_ids):
+        items[item_id].position = position
+    db.commit()
+    return [items[item_id] for item_id in body.item_ids]
 
 
 @router.get("/{list_id}/items/{item_id}", response_model=ItemOut)

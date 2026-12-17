@@ -70,4 +70,7 @@ jobs:
           cache-dependency-path: apps/frontend/app/package-lock.json
       - run: npm ci
       - run: npm test
+      # Browser tests (drag and drop) need a real Chromium for layout and pointer input.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
       - run: npm run build
