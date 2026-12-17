@@ -45,25 +45,27 @@ VALUES ('Work', @judge_id, UTC_TIMESTAMP(6));
 SET @list_work = LAST_INSERT_ID();
 
 -- Mixed open and done, so the strike-through and the open-count are both
--- visible the moment a judge logs in.
-INSERT INTO todos (title, state, user_id, list_id, due_date, created_at) VALUES
-  ('Tick this item off to see it move to the bottom', 'open', @judge_id, @list_start, NULL,         UTC_TIMESTAMP(6)),
-  ('Rename a list with the Rename button',            'open', @judge_id, @list_start, NULL,         UTC_TIMESTAMP(6)),
-  ('Add an item of your own',                         'open', @judge_id, @list_start, NULL,         UTC_TIMESTAMP(6)),
-  ('Create an account',                              'done', @judge_id, @list_start, NULL,         UTC_TIMESTAMP(6)),
-  ('Log in',                                          'done', @judge_id, @list_start, NULL,         UTC_TIMESTAMP(6));
+-- visible the moment a judge logs in. `position` is the drag-and-drop order
+-- within each list: 0-based and contiguous, which is what the reorder
+-- endpoint writes back.
+INSERT INTO todos (title, state, user_id, list_id, due_date, position, created_at) VALUES
+  ('Tick this item off to see it move to the bottom', 'open', @judge_id, @list_start, NULL,         0, UTC_TIMESTAMP(6)),
+  ('Rename a list with the Rename button',            'open', @judge_id, @list_start, NULL,         1, UTC_TIMESTAMP(6)),
+  ('Add an item of your own',                         'open', @judge_id, @list_start, NULL,         2, UTC_TIMESTAMP(6)),
+  ('Create an account',                              'done', @judge_id, @list_start, NULL,         3, UTC_TIMESTAMP(6)),
+  ('Log in',                                          'done', @judge_id, @list_start, NULL,         4, UTC_TIMESTAMP(6));
 
-INSERT INTO todos (title, state, user_id, list_id, due_date, created_at) VALUES
-  ('Oat milk',      'open', @judge_id, @list_food, NULL,         UTC_TIMESTAMP(6)),
-  ('Coffee beans',  'open', @judge_id, @list_food, NULL,         UTC_TIMESTAMP(6)),
-  ('Tomatoes',      'done', @judge_id, @list_food, NULL,         UTC_TIMESTAMP(6));
+INSERT INTO todos (title, state, user_id, list_id, due_date, position, created_at) VALUES
+  ('Oat milk',      'open', @judge_id, @list_food, NULL,         0, UTC_TIMESTAMP(6)),
+  ('Coffee beans',  'open', @judge_id, @list_food, NULL,         1, UTC_TIMESTAMP(6)),
+  ('Tomatoes',      'done', @judge_id, @list_food, NULL,         2, UTC_TIMESTAMP(6));
 
 -- One overdue and one upcoming date, so the overdue highlighting has
 -- something to highlight.
-INSERT INTO todos (title, state, user_id, list_id, due_date, created_at) VALUES
-  ('Send the warm-up submission', 'open', @judge_id, @list_work, '2026-12-11', UTC_TIMESTAMP(6)),
-  ('Write the README',            'open', @judge_id, @list_work, '2026-12-19', UTC_TIMESTAMP(6)),
-  ('Book the demo slot',          'done', @judge_id, @list_work, '2026-12-14', UTC_TIMESTAMP(6));
+INSERT INTO todos (title, state, user_id, list_id, due_date, position, created_at) VALUES
+  ('Send the warm-up submission', 'open', @judge_id, @list_work, '2026-12-11', 0, UTC_TIMESTAMP(6)),
+  ('Write the README',            'open', @judge_id, @list_work, '2026-12-19', 1, UTC_TIMESTAMP(6)),
+  ('Book the demo slot',          'done', @judge_id, @list_work, '2026-12-14', 2, UTC_TIMESTAMP(6));
 
 -- ------------------------------------------------ isolation test account ----
 -- Exists so that "one user can never read another's data" can actually be
@@ -81,9 +83,9 @@ INSERT INTO todo_lists (name, user_id, created_at)
 VALUES ('Not yours', @other_id, UTC_TIMESTAMP(6));
 SET @list_other = LAST_INSERT_ID();
 
-INSERT INTO todos (title, state, user_id, list_id, due_date, created_at) VALUES
+INSERT INTO todos (title, state, user_id, list_id, due_date, position, created_at) VALUES
   ('If you can see this as judge@example.com, isolation is broken',
-   'open', @other_id, @list_other, NULL, UTC_TIMESTAMP(6));
+   'open', @other_id, @list_other, NULL, 0, UTC_TIMESTAMP(6));
 
 COMMIT;
 

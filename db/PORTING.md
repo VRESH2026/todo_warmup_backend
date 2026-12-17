@@ -5,7 +5,7 @@ PostgreSQL. `db/schema.sql` is the same schema expressed for MySQL 8, with
 identical table, column and index names, so the SQLAlchemy models in
 `apps/backend/app/db/models.py` bind to it unchanged.
 
-Four differences are *not* cosmetic. Read these before switching.
+Five differences are *not* cosmetic. Read these before switching.
 
 ## 1. MySQL has no `timestamp with time zone`
 
@@ -35,28 +35,47 @@ report the fractional-second precision as a type difference and offer to
 "fix" it back to `DATETIME`. Decline that, or set the precision explicitly in
 the model with `mysql.DATETIME(fsp=6)`.
 
-## 2. Email uniqueness becomes case-insensitive
+## 2. Email comparison is pinned case-sensitive to match PostgreSQL
 
-PostgreSQL compares `VARCHAR` byte-for-byte, so `Alice@x.com` and
-`alice@x.com` are two different accounts in the current database. MySQL's
-`utf8mb4_unicode_ci` collation is case-insensitive, so the unique index on
-`users.email` treats them as the same account and signup returns 409.
+PostgreSQL compares `VARCHAR` byte-for-byte, so `Alice@x.com` and `alice@x.com`
+are two different accounts. MySQL's default collation
+(`utf8mb4_unicode_ci`) is case-insensitive and would treat them as the same
+row, so the two databases would disagree about what counts as a duplicate —
+signup returning `409` on one and `201` on the other.
 
-This is a deliberate improvement — two accounts differing only in capitalisation
-is a real duplicate-account bug, and the brief asks for clear duplicate-account
-errors. But it **is** a behaviour change, and a test that registers two such
-addresses expecting both to succeed will start failing.
-
-To keep PostgreSQL's exact behaviour instead:
+`users.email` is therefore declared with an explicit case-sensitive collation:
 
 ```sql
-ALTER TABLE users MODIFY email VARCHAR(255)
-  CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs NOT NULL;
+email VARCHAR(255) COLLATE utf8mb4_0900_as_cs NOT NULL
 ```
 
-The better long-term fix is for the app to normalise email to lower case on
-signup and login, which makes the behaviour explicit in code rather than a
-property of a collation.
+The rest of the table stays `utf8mb4_unicode_ci`; only the comparison rule for
+this one column changes. With it in place, MySQL rejects exactly the duplicates
+PostgreSQL rejects and no others.
+
+### The duplicate-account gap this leaves open
+
+Both databases now allow `Alice@x.com` and `alice@x.com` to exist as separate
+accounts, which is a real duplicate-account bug on *both*. Pinning the
+collation makes the two agree; it does not fix the underlying issue.
+
+The fix belongs in the application, not in a collation, because it then holds
+identically on either database:
+
+```python
+email = payload.email.strip().lower()
+```
+
+Applied in `routers/auth.py` to both signup and login, used for the lookup and
+the stored value. `EmailStr` will not do it: it lower-cases the domain but
+preserves the local part, so `Alice@X.com` arrives as `Alice@x.com`.
+
+Worth doing for a second reason. The lockout in `auth.py` keys on the submitted
+email string, so each capitalisation gets its own attempt counter. That is
+harmless while lookups are case-sensitive — a wrong-case attempt can never
+succeed — but it becomes a lockout bypass the moment anyone makes email
+matching case-insensitive at either layer. Normalising first closes both the
+duplicate accounts and that trap in one line.
 
 ## 3. The enum is inline, not a named type
 
@@ -93,6 +112,52 @@ What does need changing:
   database has to live off-platform and be reached over TLS. Keep
   `ssl_verify_cert` and `ssl_verify_identity` on; without them the driver will
   happily accept any certificate.
+
+## 5. The position migration contains PostgreSQL-only SQL
+
+`c3d5e7f9a1b2_add_item_position.py` adds `todos.position` and then backfills it
+so existing items keep their current order:
+
+```sql
+UPDATE todos SET position = r.pos FROM (
+  SELECT id, ROW_NUMBER() OVER (PARTITION BY list_id ORDER BY id) - 1 AS pos FROM todos
+) AS r WHERE todos.id = r.id
+```
+
+`UPDATE ... FROM` is PostgreSQL syntax. **MySQL does not support it** and will
+fail with a syntax error, so `alembic upgrade head` stops at this migration on
+MySQL. The `ADD COLUMN` either side is fine; it is only the backfill.
+
+MySQL spells the same thing as a multi-table `UPDATE ... JOIN`. The window
+function is fine — MySQL 8 supports `ROW_NUMBER()`:
+
+```sql
+UPDATE todos AS t
+  JOIN (SELECT id, ROW_NUMBER() OVER (PARTITION BY list_id ORDER BY id) - 1 AS pos
+          FROM todos) AS r
+    ON t.id = r.id
+   SET t.position = r.pos
+```
+
+To keep one migration working on both, branch on the dialect:
+
+```python
+def upgrade() -> None:
+    op.add_column("todos", sa.Column("position", sa.Integer(), nullable=False, server_default="0"))
+    ranked = ("SELECT id, ROW_NUMBER() OVER (PARTITION BY list_id ORDER BY id) - 1 AS pos "
+              "FROM todos")
+    if op.get_bind().dialect.name == "mysql":
+        op.execute(f"UPDATE todos AS t JOIN ({ranked}) AS r ON t.id = r.id SET t.position = r.pos")
+    else:
+        op.execute(f"UPDATE todos SET position = r.pos FROM ({ranked}) AS r WHERE todos.id = r.id")
+```
+
+The MySQL form is exercised by `.github/workflows/db.yml`, which runs it
+against a real server and checks the resulting order.
+
+`db/schema.sql` is unaffected — it creates `position` with its default rather
+than migrating into it — so this only matters for databases that already hold
+data, and for anyone running Alembic against MySQL.
 
 ## Which definition is authoritative?
 

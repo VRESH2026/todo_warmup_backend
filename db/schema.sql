@@ -4,6 +4,7 @@
 -- define the PostgreSQL database:
 --   ae92ca035038_create_users_and_todos_tables.py
 --   7b1c459f2d6a_add_item_due_date.py
+--   c3d5e7f9a1b2_add_item_position.py
 --
 -- Table names, column names and index names match those migrations exactly, so
 -- the existing SQLAlchemy models in apps/backend/app/db/models.py bind to this
@@ -29,7 +30,11 @@ SET time_zone = '+00:00';
 -- ---------------------------------------------------------------- users ----
 CREATE TABLE IF NOT EXISTS users (
   id                INT          NOT NULL AUTO_INCREMENT,
-  email             VARCHAR(255) NOT NULL,
+  -- Case-sensitive collation, so equality behaves as it does on PostgreSQL:
+  -- Alice@x.com and alice@x.com are two different accounts. MySQL's default
+  -- (utf8mb4_unicode_ci) is case-insensitive and would treat them as one,
+  -- which means the two databases would disagree about what is a duplicate.
+  email             VARCHAR(255) COLLATE utf8mb4_0900_as_cs NOT NULL,
   -- bcrypt digest from core.security.hash_password; 60 chars today, but 255
   -- matches the model and leaves room for a future move to Argon2id.
   hashed_password   VARCHAR(255) NOT NULL,
@@ -43,9 +48,8 @@ CREATE TABLE IF NOT EXISTS users (
   created_at        DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (id),
   -- Named to match op.create_index(op.f('ix_users_email'), unique=True).
-  -- utf8mb4_unicode_ci is case-insensitive, so this also rejects Alice@x.com
-  -- when alice@x.com is taken. That is a deliberate change from PostgreSQL -
-  -- see PORTING.md before relying on it.
+  -- Case-sensitive because of the collation on the column above, so it
+  -- rejects exactly the duplicates PostgreSQL rejects and no others.
   UNIQUE KEY ix_users_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -75,6 +79,9 @@ CREATE TABLE IF NOT EXISTS todos (
   user_id    INT                 NOT NULL,
   list_id    INT                 NOT NULL,
   due_date   DATE                NULL DEFAULT NULL,
+  -- Per-list display order for drag and drop, 0-based. The API orders by
+  -- (position, id) and renumbers the whole list on reorder.
+  position   INT                 NOT NULL DEFAULT 0,
   created_at DATETIME(6)         NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (id),
   KEY ix_todos_user_id (user_id),

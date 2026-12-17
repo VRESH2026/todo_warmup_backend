@@ -110,9 +110,11 @@ jobs:
               FROM information_schema.columns
              WHERE table_schema='$DB'
                AND (table_name,column_name) IN
-                   (('todos','state'),('todos','due_date'),('users','created_at'))
+                   (('todos','state'),('todos','due_date'),('todos','position'),
+                    ('users','created_at'))
              ORDER BY table_name, column_name;")
           echo "$types"
+          echo "$types" | grep -qxF "todos.position=int"              || { echo "position is not INT"; exit 1; }
           echo "$types" | grep -qxF "todos.due_date=date"             || { echo "due_date is not DATE"; exit 1; }
           echo "$types" | grep -qxF "todos.state=enum('open','done')" || { echo "state is not the expected ENUM"; exit 1; }
           # DATETIME(6), not DATETIME - bare DATETIME silently truncates the
@@ -130,13 +132,22 @@ jobs:
           done
           echo "all four ix_* indexes present"
 
-      - name: Duplicate email is rejected regardless of case
+      - name: Email comparison matches PostgreSQL
+        # PostgreSQL compares VARCHAR byte-for-byte. MySQL's default collation
+        # does not, so users.email pins a case-sensitive one. Both halves are
+        # checked: the duplicate PostgreSQL would reject, and the one it allows.
         run: |
           if mysql -h 127.0.0.1 -P 3306 -uroot "$DB" \
-               -e "INSERT INTO users (email, hashed_password) VALUES ('Judge@Example.COM','x');" 2>/dev/null; then
-            echo "a case-variant duplicate was accepted - the collation is not case-insensitive"; exit 1
+               -e "INSERT INTO users (email, hashed_password) VALUES ('judge@example.com','x');" 2>/dev/null; then
+            echo "an exact duplicate email was accepted - the unique index is not doing its job"; exit 1
           fi
-          echo "case-variant duplicate correctly rejected"
+          echo "exact duplicate rejected"
+          mysql -h 127.0.0.1 -P 3306 -uroot "$DB" \
+            -e "INSERT INTO users (email, hashed_password) VALUES ('Judge@Example.COM','x');" \
+            || { echo "a case variant was rejected - the collation is case-insensitive and no longer matches PostgreSQL"; exit 1; }
+          echo "case variant stored as a separate account, as on PostgreSQL"
+          mysql -h 127.0.0.1 -P 3306 -uroot "$DB" \
+            -e "DELETE FROM users WHERE email = 'Judge@Example.COM';"
 
       - name: One user cannot see another's lists
         run: |
@@ -147,6 +158,40 @@ jobs:
                            WHERE user_id = (SELECT id FROM users WHERE email='judge@example.com'));")
           test "$visible" = "0" || { echo "cross-user rows visible: $visible"; exit 1; }
           echo "cross-user query returns no rows"
+
+      - name: Seed carries a contiguous drag-and-drop order
+        # The reorder endpoint writes 0..n-1 per list, so the seed should look
+        # like something it could have produced.
+        run: |
+          bad=$(mysql -h 127.0.0.1 -P 3306 -uroot -N -B "$DB" -e "
+            SELECT COUNT(*) FROM (
+              SELECT list_id, MIN(position) AS lo, MAX(position) AS hi,
+                     COUNT(*) AS n, COUNT(DISTINCT position) AS distinct_n
+                FROM todos GROUP BY list_id
+            ) g WHERE g.lo <> 0 OR g.hi <> g.n - 1 OR g.distinct_n <> g.n;")
+          test "$bad" = "0" || { echo "$bad list(s) are not numbered 0..n-1"; exit 1; }
+          echo "every list is numbered 0..n-1 with no duplicates"
+
+      - name: MySQL rewrite of the position backfill produces the same order
+        # The Alembic migration backfills with UPDATE ... FROM, which is
+        # PostgreSQL-only syntax. This is the MySQL equivalent documented in
+        # db/PORTING.md; running it here proves it is valid MySQL and orders
+        # rows the same way (by id within each list).
+        run: |
+          mysql -h 127.0.0.1 -P 3306 -uroot "$DB" -e "
+            UPDATE todos SET position = 99;
+            UPDATE todos AS t
+              JOIN (SELECT id, ROW_NUMBER() OVER (PARTITION BY list_id ORDER BY id) - 1 AS pos
+                      FROM todos) AS r
+                ON t.id = r.id
+               SET t.position = r.pos;"
+          wrong=$(mysql -h 127.0.0.1 -P 3306 -uroot -N -B "$DB" -e "
+            SELECT COUNT(*) FROM todos t
+              JOIN (SELECT id, ROW_NUMBER() OVER (PARTITION BY list_id ORDER BY id) - 1 AS pos
+                      FROM todos) AS r ON r.id = t.id
+             WHERE t.position <> r.pos;")
+          test "$wrong" = "0" || { echo "$wrong row(s) ended up with the wrong position"; exit 1; }
+          echo "backfill rewrote every row to its id-order position"
 
       - name: Deleting a user cascades to their lists and items
         run: |
