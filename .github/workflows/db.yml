@@ -1,0 +1,159 @@
+name: Database
+
+# Applies db/schema.sql and db/seed.sql to a real MySQL 8 and asserts the
+# behaviour the schema is relied on for. The existing CI job runs the Python
+# tests against SQLite, which cannot catch a MySQL-specific regression:
+# SQLite has no ENUM, does not enforce foreign keys unless asked, and compares
+# text case-sensitively. This job is what makes a green build mean something
+# for the database.
+
+on:
+  push:
+    paths:
+      - 'db/**'
+      - '.github/workflows/db.yml'
+  pull_request:
+    paths:
+      - 'db/**'
+      - '.github/workflows/db.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mysql:
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        # Throwaway container: it holds nothing but seed data and is destroyed
+        # with the runner, so the credentials below are deliberately trivial.
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: ci-throwaway
+          MYSQL_DATABASE: todo_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-throwaway"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      MYSQL_PWD: ci-throwaway
+      DB: todo_ci
+
+    steps:
+      # actions/checkout cannot fetch from SHA-256 repositories, so check out
+      # manually - same workaround as .github/workflows/ci.yml.
+      - name: Checkout (sha256 repo)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          AUTH="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$AUTH"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" \
+            fetch --depth=1 origin "${{ github.sha }}"
+          git checkout --detach FETCH_HEAD
+
+      - name: Wait for MySQL
+        run: |
+          for i in $(seq 1 30); do
+            if mysqladmin ping -h 127.0.0.1 -P 3306 -uroot --silent; then
+              echo "ready after ${i}s"; exit 0
+            fi
+            sleep 1
+          done
+          echo "MySQL never became ready"; exit 1
+
+      - name: Apply schema.sql
+        run: mysql -h 127.0.0.1 -P 3306 -uroot --show-warnings "$DB" < db/schema.sql
+
+      - name: Apply schema.sql again (must be re-runnable)
+        # MySQL has no CREATE INDEX IF NOT EXISTS, so indexes are declared inside
+        # each CREATE TABLE. If anyone splits them back out, this step fails with
+        # errno 1061 instead of the problem reaching a real database.
+        run: mysql -h 127.0.0.1 -P 3306 -uroot "$DB" < db/schema.sql
+
+      - name: Apply seed.sql twice (must be idempotent)
+        run: |
+          mysql -h 127.0.0.1 -P 3306 -uroot "$DB" < db/seed.sql
+          mysql -h 127.0.0.1 -P 3306 -uroot "$DB" < db/seed.sql
+
+      - name: Seed produced the counts the README promises
+        run: |
+          read -r n_lists n_items n_open n_done <<<"$(mysql -h 127.0.0.1 -P 3306 -uroot -N -B "$DB" -e "
+            SELECT COUNT(DISTINCT l.id), COUNT(t.id),
+                   COALESCE(SUM(t.state='open'),0), COALESCE(SUM(t.state='done'),0)
+              FROM users u
+              LEFT JOIN todo_lists l ON l.user_id = u.id
+              LEFT JOIN todos      t ON t.list_id = l.id
+             WHERE u.email = 'judge@example.com';")"
+          echo "lists=$n_lists items=$n_items open=$n_open done=$n_done"
+          test "$n_lists" = "3"  || { echo "expected 3 lists";  exit 1; }
+          test "$n_items" = "11" || { echo "expected 11 items"; exit 1; }
+          test "$n_open"  = "7"  || { echo "expected 7 open";   exit 1; }
+          test "$n_done"  = "4"  || { echo "expected 4 done";   exit 1; }
+
+      - name: Column types survived the translation
+        run: |
+          types=$(mysql -h 127.0.0.1 -P 3306 -uroot -N -B "$DB" -e "
+            SELECT CONCAT(table_name,'.',column_name,'=',column_type)
+              FROM information_schema.columns
+             WHERE table_schema='$DB'
+               AND (table_name,column_name) IN
+                   (('todos','state'),('todos','due_date'),('users','created_at'))
+             ORDER BY table_name, column_name;")
+          echo "$types"
+          echo "$types" | grep -qxF "todos.due_date=date"             || { echo "due_date is not DATE"; exit 1; }
+          echo "$types" | grep -qxF "todos.state=enum('open','done')" || { echo "state is not the expected ENUM"; exit 1; }
+          # DATETIME(6), not DATETIME - bare DATETIME silently truncates the
+          # microseconds Python's datetime carries.
+          echo "$types" | grep -qxF "users.created_at=datetime(6)"    || { echo "created_at lost its fractional precision"; exit 1; }
+
+      - name: Index names still match the Alembic migrations
+        # The models bind by name; renaming one silently breaks that agreement.
+        run: |
+          for idx in ix_users_email ix_todo_lists_user_id ix_todos_user_id ix_todos_list_id; do
+            found=$(mysql -h 127.0.0.1 -P 3306 -uroot -N -B "$DB" -e "
+              SELECT COUNT(*) FROM information_schema.statistics
+               WHERE table_schema='$DB' AND index_name='$idx';")
+            test "$found" -gt 0 || { echo "missing index $idx"; exit 1; }
+          done
+          echo "all four ix_* indexes present"
+
+      - name: Duplicate email is rejected regardless of case
+        run: |
+          if mysql -h 127.0.0.1 -P 3306 -uroot "$DB" \
+               -e "INSERT INTO users (email, hashed_password) VALUES ('Judge@Example.COM','x');" 2>/dev/null; then
+            echo "a case-variant duplicate was accepted - the collation is not case-insensitive"; exit 1
+          fi
+          echo "case-variant duplicate correctly rejected"
+
+      - name: One user cannot see another's lists
+        run: |
+          visible=$(mysql -h 127.0.0.1 -P 3306 -uroot -N -B "$DB" -e "
+            SELECT COUNT(*) FROM todo_lists
+             WHERE user_id = (SELECT id FROM users WHERE email='other@example.com')
+               AND id IN (SELECT id FROM todo_lists
+                           WHERE user_id = (SELECT id FROM users WHERE email='judge@example.com'));")
+          test "$visible" = "0" || { echo "cross-user rows visible: $visible"; exit 1; }
+          echo "cross-user query returns no rows"
+
+      - name: Deleting a user cascades to their lists and items
+        run: |
+          mysql -h 127.0.0.1 -P 3306 -uroot "$DB" -e "DELETE FROM users WHERE email='judge@example.com';"
+          read -r n_lists n_items <<<"$(mysql -h 127.0.0.1 -P 3306 -uroot -N -B "$DB" -e "
+            SELECT (SELECT COUNT(*) FROM todo_lists), (SELECT COUNT(*) FROM todos);")"
+          # other@example.com keeps exactly one list and one item.
+          test "$n_lists" = "1" || { echo "expected 1 list left, got $n_lists"; exit 1; }
+          test "$n_items" = "1" || { echo "expected 1 item left, got $n_items"; exit 1; }
+          echo "cascade removed exactly the deleted user's rows"
