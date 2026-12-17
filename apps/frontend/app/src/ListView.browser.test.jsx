@@ -133,6 +133,53 @@ describe('ListView drag and drop (real browser)', () => {
     await vi.waitFor(() => expect(titles(screen)).toEqual(['Third', 'Second', 'First']))
   })
 
+  it('keeps the new order when an item is edited during a reorder save', async () => {
+    let order = [1, 2, 3]
+    let firstTitle = 'First'
+    let reads = 0
+    let release
+    const pending = new Promise((resolve) => { release = resolve })
+    const ok = (data) => ({ ok: true, status: 200, json: async () => data })
+    fetchMock.mockImplementation(async (_url, opts = {}) => {
+      if (opts.method === 'PUT') {
+        await pending
+        order = JSON.parse(opts.body).item_ids
+        return ok([])
+      }
+      if (opts.method === 'PATCH') {
+        firstTitle = JSON.parse(opts.body).title
+        return ok(item(1, firstTitle))
+      }
+      reads += 1
+      const items = [item(1, firstTitle), item(2, 'Second'), item(3, 'Third')]
+      return ok({ ...list, items: order.map((id) => items[id - 1]) })
+    })
+
+    const screen = await renderView()
+    await expect.element(screen.getByText('First')).toBeVisible()
+
+    try {
+      await drag(screen.getByRole('button', { name: 'Reorder "First"' }).element(), screen.getByText('Third').element())
+      await vi.waitFor(() => expect(putCall()).toBeTruthy())
+      await screen.getByRole('button', { name: 'Edit', exact: true }).nth(2).click()
+      const field = screen.getByRole('textbox', { name: 'Item text' })
+      await field.click()
+      await userEvent.keyboard('{End} updated')
+      await screen.getByRole('button', { name: 'Save', exact: true }).click()
+
+      await vi.waitFor(() => expect(screen.container.querySelector('.edit')).toBeNull())
+      expect(firstTitle).toBe('First updated')
+      expect(reads).toBe(1)
+      expect(titles(screen)).toEqual(['Second', 'Third', 'First'])
+    } finally {
+      release()
+    }
+
+    await expect.element(screen.getByText('First updated')).toBeVisible()
+    expect(reads).toBe(2)
+    expect(titles(screen)).toEqual(['Second', 'Third', 'First updated'])
+  })
+
   it('puts the order back and shows the error when saving fails', async () => {
     fetchMock.mockImplementation(async (url, opts = {}) => opts.method === 'PUT'
       ? { ok: false, status: 409, json: async () => ({ detail: 'The list changed. Reload and try again.' }) }

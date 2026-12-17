@@ -15,6 +15,10 @@ const FILTERS = ['All', 'Open', 'Done']
 
 export default function ListView() {
   const { id } = useParams()
+  return <ListViewContent key={id} id={id} />
+}
+
+function ListViewContent({ id }) {
   const [list, setList] = useState(null)
   const [title, setTitle] = useState('')
   const [dueDate, setDueDate] = useState('')
@@ -25,6 +29,7 @@ export default function ListView() {
   const [clearing, setClearing] = useState(false)
   const saveQueue = useRef(Promise.resolve())
   const pendingSaves = useRef(0)
+  const loadVersion = useRef(0)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
@@ -32,9 +37,33 @@ export default function ListView() {
   )
 
   async function load() {
-    try { setList(await api(`/lists/${id}`)) } catch (e) { setError(e.message); setList(false) }
+    const version = ++loadVersion.current
+    while (version === loadVersion.current) {
+      // A reload must not replace optimistic ordering with a pre-save snapshot.
+      const queue = saveQueue.current
+      await queue
+      if (version !== loadVersion.current) return
+      if (queue !== saveQueue.current) continue
+
+      try {
+        const next = await api(`/lists/${id}`)
+        if (version !== loadVersion.current) return
+        // Another reorder started during the GET. Retry after that save.
+        if (queue !== saveQueue.current) continue
+        setList(next)
+      } catch (e) {
+        if (version !== loadVersion.current) return
+        if (queue !== saveQueue.current) continue
+        setError(e.message)
+        setList(false)
+      }
+      return
+    }
   }
-  useEffect(() => { load() }, [id])
+  useEffect(() => {
+    load()
+    return () => { loadVersion.current += 1 }
+  }, [id])
   useEffect(() => {
     const update = () => setToday(localDate())
     const timer = window.setInterval(update, 60_000)
