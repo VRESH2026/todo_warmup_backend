@@ -172,4 +172,45 @@ function ListViewContent({ id }) {
                           <label className="date-field">Due date (optional)
                             <input type="date" value={editing.dueDate}
                               onChange={(e) => setEditing({ ...editing, dueDate: e.target.value })}
-                              onKeyDown={(e) => e.key === 'Escape' && setEditing
+                              onKeyDown={(e) => e.key === 'Escape' && setEditing(null)} />
+                          </label>
+                          <button className="btn primary sm">Save</button>
+                          <button type="button" className="btn sm" onClick={() => setEditing(null)}>Cancel</button>
+                        </form>
+                      ) : (
+                        <>
+                          <button type="button" className="drag" aria-label="Drag to reorder" {...handle}>⠿</button>
+                          <label className="check">
+                            <input type="checkbox" checked={i.state === 'done'} onChange={() => toggle(i)} aria-label={`Mark "${i.title}" as ${i.state === 'open' ? 'done' : 'open'}`} />
+                            <span className="item-title">{i.title}</span>
+                          </label>
+                          {i.due_date && <span className={'due' + (overdue ? ' overdue-text' : '')}>{formatDueDate(i.due_date, today)}</span>}
+                          <button className="btn ghost sm" aria-label={`Edit "${i.title}"`} onClick={() => setEditing({ id: i.id, title: i.title, dueDate: i.due_date || '', originalDueDate: i.due_date || '' })}>Edit</button>
+                          <button className="btn ghost sm danger" aria-label={`Delete "${i.title}"`} onClick={() => del(i)}>Delete</button>
+                        </>
+                      )}
+                    </SortableRow>
+                    )
+                  })}
+                </ul>
+              </SortableContext>
+            </DndContext>
+          )}
+      </main>
+      {clearing && (
+        <Confirm text={`Clear ${done.length} completed item(s)? This cannot be undone.`}
+          onYes={clearDone} onNo={() => setClearing(false)} />
+      )}
+    </>
+  )
+}
+
+function SortableRow({ id, disabled, className, children }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled })
+  const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }
+  return (
+    <li ref={setNodeRef} style={style} className={className}>
+      {children({ ...attributes, ...listeners })}
+    </li>
+  )
+}
