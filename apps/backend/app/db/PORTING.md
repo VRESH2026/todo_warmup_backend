@@ -216,7 +216,8 @@ Three checks were run.
    empty database with no errors or warnings, seed row counts confirmed, and
    the ownership rule, cascade delete, case-insensitive email uniqueness and
    the stored password hash all exercised directly. These now run on every
-   change under `db/` via `.github/workflows/db.yml`; see the Tests section of
+   push via the `database` and `backend-on-mysql` jobs in
+   `.github/workflows/ci.yml`; see the Tests section of
    `apps/backend/app/db/README.md`.
 
 Still outstanding: running the project's own test suite against MySQL.

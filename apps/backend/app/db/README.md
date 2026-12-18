@@ -75,8 +75,8 @@ account, the first account's list ids must return 404.
 
 ## Tests
 
-`.github/workflows/db.yml` applies both files to a `mysql:8` service container
-on every change under `db/`, then asserts:
+The `database` and `backend-on-mysql` jobs in `.github/workflows/ci.yml`
+apply both files to a `mysql:8` service container on every push, then assert:
 
 - `schema.sql` and `seed.sql` are both safe to re-run
 - the seed produces the row counts documented above
