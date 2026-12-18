@@ -1,694 +1,217 @@
-Run npm test
-  npm test
-  shell: /usr/bin/bash -e {0}
-
-> todo-warmup-frontend@1.0.0 test
-> vitest run --project unit && npm run test:node
-
-
- RUN  v5.1.2 /home/runner/work/todo_warmup_backend/todo_warmup_backend/apps/frontend/app
-
- ✓  unit  src/api.test.js (8 tests) 49ms
- ❯  unit  src/ListView.test.jsx (2 tests | 1 failed) 809ms
-   ❯ ListView remove date (2)
-     ✓ add form: button appears only with a date and clears it 551ms
-     × edit form: removing the date saves due_date as null 251ms
- ✓  unit  src/Auth.test.jsx (4 tests) 917ms
-   ✓ Auth (4)
-     ✓ validates signup password length and confirmation 341ms
- ✓  unit  src/order.test.js (5 tests) 9ms
- ✓  unit  src/ui.test.jsx (2 tests) 154ms
-
-⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
-
- FAIL   unit  src/ListView.test.jsx > ListView remove date > edit form: removing the date saves due_date as null
-TestingLibraryElementError: Unable to find an accessible element with the role "button" and name "Edit"
-
-Here are the accessible roles:
-
-
- Test Files  1 failed | 4 passed (5)
-  banner:
-
-  Name "":
-      Tests  1 failed | 20 passed (21)
-  <header
-    class="top"
-  />
-
-  --------------------------------------------------
-  link:
-
-  Name "todo.":
-  <a
-    class="logo sm"
-    data-discover="true"
-    href="/"
-  />
-
-  Name "← All lists":
-  <a
-    class="back"
-    data-discover="true"
-    href="/"
-  />
-
-  --------------------------------------------------
-  combobox:
-
-  Name "Theme":
-   Start at  15:44:23
-  <select
-    aria-label="Theme"
-  />
-
-  --------------------------------------------------
-  option:
-
-  Name "System":
-  <option
-    value="system"
-  />
-
-  Name "Light":
-  <option
-   Duration  3.99s (environment 54%, tests 21%, setup 11%, import 7%, transform 6%, worker 1%)
-    value="light"
-  />
-
-  Name "Dark":
-  <option
-    value="dark"
-  />
-
-  --------------------------------------------------
-  button:
-
-  Name "Log out":
-  <button
-    class="btn ghost sm light"
-  />
-
-  Name "Add":
-  <button
-    class="btn primary"
-  />
-
-  Name "Drag to reorder":
-  <button
-    aria-describedby="DndDescribedBy-1"
-    aria-disabled="false"
-    aria-label="Drag to reorder"
-    aria-roledescription="sortable"
-    class="drag"
-    role="button"
-    tabindex="0"
-    type="button"
-  />
-
-  Name "Edit "Pay rent"":
-  <button
-    aria-label="Edit \"Pay rent\""
-    class="btn ghost sm"
-  />
-
-  Name "Delete "Pay rent"":
-  <button
-    aria-label="Delete \"Pay rent\""
-    class="btn ghost sm danger"
-  />
-
-  --------------------------------------------------
-  main:
-
-  Name "":
-  <main
-    class="page"
-  />
-
-  --------------------------------------------------
-  heading:
-
-  Name "L":
-  <h1
-    class="title"
-  />
-
-  --------------------------------------------------
-  paragraph:
-
-  Name "":
-  <p
-
-    aria-atomic="true"
-    aria-live="polite"
-    class="count"
-  />
-
-  --------------------------------------------------
-  textbox:
-
-  Name "New item":
-  <input
-    aria-label="New item"
-    placeholder="Add an item…"
-    value=""
-  />
-
-  --------------------------------------------------
-  tablist:
-
-  Name "":
-  <div
-    class="tabs"
-    role="tablist"
-  />
-
-  --------------------------------------------------
-  tab:
-
-  Name "All":
-  <button
-    aria-selected="true"
-    class="tab on"
-    role="tab"
-  />
-
-  Name "Open":
-  <button
-    aria-selected="false"
-    class="tab"
-    role="tab"
-  />
-
-  Name "Done":
-  <button
-    aria-selected="false"
-    class="tab"
-    role="tab"
-  />
-
-  --------------------------------------------------
-  list:
-
-  Name "":
-  <ul
-    class="rows"
-  />
-
-  --------------------------------------------------
-  listitem:
-
-  Name "":
-  <li
-    class="row item overdue"
-    style="opacity: 1;"
-  />
-
-  --------------------------------------------------
-  checkbox:
-
-  Name "Mark "Pay rent" as done":
-  <input
-    aria-label="Mark \"Pay rent\" as done"
-    type="checkbox"
-  />
-
-  --------------------------------------------------
-  status:
-
-  Name "":
-  <div
-    aria-atomic="true"
-    aria-live="assertive"
-    id="DndLiveRegion-1"
-    role="status"
-
-    style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
-  />
-
-  --------------------------------------------------
-
-Ignored nodes: comments, script, style
-<body>
-  <div>
-    <header
-      class="top"
-    >
-Error: TestingLibraryElementError: Unable to find an accessible element with the role "button" and name "Edit"
-
-Here are the accessible roles:
-
-  banner:
-
-  Name "":
-  <header
-    class="top"
-  />
-
-  --------------------------------------------------
-  link:
-
-  Name "todo.":
-  <a
-    class="logo sm"
-    data-discover="true"
-    href="/"
-  />
-
-  Name "← All lists":
-  <a
-    class="back"
-    data-discover="true"
-    href="/"
-  />
-
-  --------------------------------------------------
-  combobox:
-
-  Name "Theme":
-  <select
-    aria-label="Theme"
-  />
-
-  --------------------------------------------------
-  option:
-
-  Name "System":
-  <option
-    value="system"
-  />
-
-  Name "Light":
-  <option
-    value="light"
-  />
-
-  Name "Dark":
-  <option
-    value="dark"
-  />
-
-  --------------------------------------------------
-  button:
-
-  Name "Log out":
-  <button
-    class="btn ghost sm light"
-  />
-
-  Name "Add":
-  <button
-    class="btn primary"
-  />
-
-  Name "Drag to reorder":
-  <button
-    aria-describedby="DndDescribedBy-1"
-    aria-disabled="false"
-    aria-label="Drag to reorder"
-    aria-roledescription="sortable"
-    class="drag"
-    role="button"
-    tabindex="0"
-    type="button"
-  />
-
-  Name "Edit "Pay rent"":
-  <button
-    aria-label="Edit \"Pay rent\""
-    class="btn ghost sm"
-  />
-
-  Name "Delete "Pay rent"":
-  <button
-    aria-label="Delete \"Pay rent\""
-    class="btn ghost sm danger"
-  />
-
-  --------------------------------------------------
-  main:
-
-  Name "":
-  <main
-    class="page"
-  />
-
-  --------------------------------------------------
-  heading:
-
-  Name "L":
-  <h1
-    class="title"
-  />
-
-  --------------------------------------------------
-  paragraph:
-
-  Name "":
-  <p
-    aria-atomic="true"
-    aria-live="polite"
-    class="count"
-  />
-
-  --------------------------------------------------
-  textbox:
-
-  Name "New item":
-  <input
-    aria-label="New item"
-    placeholder="Add an item…"
-    value=""
-  />
-
-  --------------------------------------------------
-  tablist:
-
-  Name "":
-  <div
-    class="tabs"
-    role="tablist"
-  />
-
-  --------------------------------------------------
-  tab:
-
-  Name "All":
-  <button
-    aria-selected="true"
-    class="tab on"
-    role="tab"
-  />
-
-  Name "Open":
-  <button
-    aria-selected="false"
-    class="tab"
-    role="tab"
-  />
-
-  Name "Done":
-  <button
-    aria-selected="false"
-    class="tab"
-    role="tab"
-  />
-
-  --------------------------------------------------
-  list:
-
-  Name "":
-  <ul
-    class="rows"
-  />
-
-  --------------------------------------------------
-  listitem:
-
-  Name "":
-  <li
-    class="row item overdue"
-    style="opacity: 1;"
-  />
-
-  --------------------------------------------------
-  checkbox:
-
-  Name "Mark "Pay rent" as done":
-  <input
-    aria-label="Mark \"Pay rent\" as done"
-    type="checkbox"
-  />
-
-  --------------------------------------------------
-  status:
-
-  Name "":
-  <div
-    aria-atomic="true"
-    aria-live="assertive"
-    id="DndLiveRegion-1"
-    role="status"
-    style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
-  />
-
-  --------------------------------------------------
-
-Ignored nodes: comments, script, style
-<body>
-  <div>
-    <header
-      class="top"
-    >
-      <a
-        class="logo sm"
-        data-discover="true"
-        href="/"
-      >
-        to
-        <span>
-          do.
-        </span>
-      </a>
-      <div
-        class="top-actions"
-      >
-        <label
-          class="theme-control"
-        >
-          Theme
-          <select
-            aria-label="Theme"
-          >
-            <option
-              value="system"
-            >
-              System
-            </option>
-            <option
-              value="light"
-            >
-              Light
-            </option>
-            <option
-              value="dark"
-            >
-              Dark
-            </option>
-          </select>
-        </label>
-        <button
-          class="btn ghost sm light"
-        >
-          Log out
-      <a
-        class="logo sm"
-        data-discover="true"
-        href="/"
-      >
-        to
-        <span>
-          do.
-        </span>
-      </a>
-      <div
-        class="top-actions"
-      >
-        <label
-          class="theme-control"
-        >
-          Theme
-          <select
-            aria-label="Theme"
-          >
-            <option
-              value="system"
-            >
-              System
-            </option>
-            <option
-              value="light"
-            >
-              Light
-            </option>
-            <option
-              value="dark"
-            >
-              Dark
-            </option>
-          </select>
-        </label>
-        <button
-          class="btn ghost sm light"
-        >
-          Log out
-        </button>
-      </div>
-    </header>
-    <main
-      class="page"
-    >
-      <a
-        class="back"
-        data-discover="true"
-        href="/"
-      >
-        ← All lists
-      </a>
-      <h1
-        class="title"
-      >
-        L
-      </h1>
-      <p
-        aria-atomic="true"
-        aria-live="polite"
-        class="count"
-      >
-        <span>
-          1
-        </span>
-         open · 
-        0
-         done
-      </p>
-      <form
-        class="add add-item"
-      >
-        <input
-          aria-label="New item"
-          placeholder="Add an item…"
-          value=""
-        />
-        <label
-          class="date-field"
-        >
-          Due date (optional)
-          <input
-            type="date"
-            value=""
-          />
-        </label>
-        <button
-          class="btn primary"
-        >
-          Add
-        </button>
-      </form>
-      <div
-        class="bar"
-      >
-        <div
-          class="tabs"
-          role="tablist"
-        >
-          <button
-            aria-selected="true"
-            class="tab on"
-            role="tab"
-          >
-            All
-          </button>
-          <button
-            aria-selected="false"
-            class="tab"
-            role="tab"
-          >
-            Open
-          </button>
-          <button
-            aria-selected="false"
-            class="tab"
-            role="tab"
-          >
-            Done
-          </button>
-        </div>
-      </div>
-      <ul
-        class="rows"
-      >
-        <li
-          class="row item overdue"
-          style="opacity: 1;"
-        >
-          <button
-            aria-describedby="DndDescribedBy-1"
-            aria-disabled="false"
-            aria-label="Drag to reorder"
-            aria-roledescription="sortable"
-            class="drag"
-            role="button"
-            tabindex="0"
-            type="button"
-          >
-            ⠿
-          </button>
-          <label
-            class="check"
-          >
-            <input
-              aria-label="Mark \"Pay rent\" as done"
-              type="checkbox"
-            />
-            <span
-              class="item-title"
-            >
-              Pay rent
-            </span>
+import { useEffect, useRef, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import {
+  DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors,
+} from '@dnd-kit/core'
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
+import { CSS } from '@dnd-kit/utilities'
+import { api } from './api'
+import { Confirm, Header } from './ui'
+import { formatDueDate, isOverdue, localDate } from './dates'
+import { reorderIds } from './order'
+
+const FILTERS = ['All', 'Open', 'Done']
+
+export default function ListView() {
+  const { id } = useParams()
+  return <ListViewContent key={id} id={id} />
+}
+
+function ListViewContent({ id }) {
+  const [list, setList] = useState(null)
+  const [title, setTitle] = useState('')
+  const [dueDate, setDueDate] = useState('')
+  const [today, setToday] = useState(localDate)
+  const [error, setError] = useState('')
+  const [editing, setEditing] = useState(null)
+  const [filter, setFilter] = useState('All')
+  const [clearing, setClearing] = useState(false)
+  const saveQueue = useRef(Promise.resolve())
+  const pendingSaves = useRef(0)
+  const loadVersion = useRef(0)
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
+
+  async function load() {
+    const version = ++loadVersion.current
+    while (version === loadVersion.current) {
+      const queue = saveQueue.current
+      await queue
+      if (version !== loadVersion.current) return
+      if (queue !== saveQueue.current) continue
+      try {
+        const next = await api(`/lists/${id}`)
+        if (version !== loadVersion.current) return
+        if (queue !== saveQueue.current) continue
+        setList(next)
+      } catch (e) {
+        if (version !== loadVersion.current) return
+        if (queue !== saveQueue.current) continue
+        setError(e.message)
+        setList(false)
+      }
+      return
+    }
+  }
+  useEffect(() => {
+    load()
+    return () => { loadVersion.current += 1 }
+  }, [id])
+  useEffect(() => {
+    const update = () => setToday(localDate())
+    const timer = window.setInterval(update, 60_000)
+    window.addEventListener('focus', update)
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', update) }
+  }, [])
+
+  const run = async (fn) => { try { await fn(); setError(''); load() } catch (e) { setError(e.message) } }
+
+  function add(e) {
+    e.preventDefault()
+    if (!title.trim()) return setError('Type something to add.')
+    run(async () => {
+      await api(`/lists/${id}/items`, {
+        method: 'POST', body: { title: title.trim(), ...(dueDate && { due_date: dueDate }) },
+      })
+      setTitle('')
+      setDueDate('')
+    })
+  }
+  const toggle = (i) => run(() => api(`/lists/${id}/items/${i.id}`, {
+    method: 'PATCH', body: { state: i.state === 'open' ? 'done' : 'open' } }))
+  const del = (i) => run(() => api(`/lists/${id}/items/${i.id}`, { method: 'DELETE' }))
+  function save(e) {
+    e.preventDefault()
+    if (!editing.title.trim()) return setError('Item text cannot be empty.')
+    run(async () => {
+      await api(`/lists/${id}/items/${editing.id}`, {
+        method: 'PATCH',
+        body: { title: editing.title.trim(), ...(editing.dueDate !== editing.originalDueDate && { due_date: editing.dueDate || null }) },
+      })
+      setEditing(null)
+    })
+  }
+  const clearDone = () => run(async () => {
+    await Promise.all(done.map((i) => api(`/lists/${id}/items/${i.id}`, { method: 'DELETE' })))
+    setClearing(false)
+  })
+
+  if (list === false) return (<><Header /><main className="page"><p className="error">{error}</p><Link to="/">← Back to lists</Link></main></>)
+  if (!list) return (<><Header /><main className="page"><p className="muted">Loading…</p></main></>)
+
+  const open = list.items.filter((i) => i.state === 'open')
+  const done = list.items.filter((i) => i.state === 'done')
+  const shown = filter === 'Open' ? open : filter === 'Done' ? done : [...open, ...done]
+
+  async function onDragEnd({ active, over }) {
+    if (!over) return
+    const ids = reorderIds(list.items, filter, active.id, over.id)
+    if (!ids) return
+    const byId = new Map(list.items.map((x) => [x.id, x]))
+    setList({ ...list, items: ids.map((x) => byId.get(x)) })
+    pendingSaves.current += 1
+    saveQueue.current = saveQueue.current.then(async () => {
+      try { await api(`/lists/${id}/items/order`, { method: 'PUT', body: { item_ids: ids } }); setError('') }
+      catch (e) {
+        setError(e.message)
+        if (pendingSaves.current === 1) load()
+      } finally { pendingSaves.current -= 1 }
+    })
+  }
+
+  return (
+    <>
+      <Header />
+      <main className="page">
+        <Link to="/" className="back">← All lists</Link>
+        <h1 className="title">{list.name}</h1>
+        <p className="count" aria-live="polite" aria-atomic="true"><span>{open.length}</span> open · {done.length} done</p>
+
+        <form className="add add-item" onSubmit={add}>
+          <input placeholder="Add an item…" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="New item" />
+          <label className="date-field">Due date (optional)
+            <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           </label>
-          <span
-            class="due overdue-text"
-          >
-            Mar 5, 2026
-          </span>
-          <button
-            aria-label="Edit \"Pay rent\""
-            class="btn ghost sm"
-          >
-            Edit
-          </button>
-          <button
-            aria-label="Delete \"Pay rent\""
-            class="btn ghost sm danger"
-          >
-            Delete
-          </button>
-        </li>
-      </ul>
-      <div
-        id="DndDescribedBy-1"
-        style="display: none;"
-      >
-        
-    To pick up a draggable item, press the space bar.
-    While dragging, use the arrow keys to move the item.
-    Press space again to drop the item in its new position, or press escape to cancel.
-  
-      </div>
-      <div
-        aria-atomic="true"
-        aria-live="assertive"
-        id="DndLiveRegion-1"
-        role="status"
-        style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
-      />
-    </main>
-  </div>
-</body>
- ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
- ❯ node_modules/@testing-library/dom/dist/query-helpers.js:76:38
- ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
- ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
- ❯ src/ListView.test.jsx:45:34
-     43|     renderView()
-     44|     await screen.findByText('Pay rent')
-     45|     await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
-       |                                  ^
-     46|     await userEvent.click(screen.getByRole('button', { name: 'Remove d…
-     47|     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+          {dueDate && <button type="button" className="btn ghost sm" onClick={() => setDueDate('')}>Remove date</button>}
+          <button className="btn primary">Add</button>
+        </form>
+        {error && <p className="error" role="alert">{error}</p>}
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+        {list.items.length > 0 && (
+          <div className="bar">
+            <div className="tabs" role="tablist">
+              {FILTERS.map((f) => (
+                <button key={f} role="tab" aria-selected={filter === f}
+                  className={'tab' + (filter === f ? ' on' : '')} onClick={() => setFilter(f)}>{f}</button>
+              ))}
+            </div>
+            {done.length > 0 && <button className="btn ghost sm" onClick={() => setClearing(true)}>Clear completed</button>}
+          </div>
+        )}
 
-Error: Process completed with exit code 1.
+        {list.items.length === 0 ? <p className="empty">Nothing here yet. Add your first item above.</p>
+          : shown.length === 0 ? <p className="empty">No {filter.toLowerCase()} items.</p>
+          : (
+            <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd}>
+              <SortableContext items={shown.map((x) => x.id)} strategy={verticalListSortingStrategy}>
+                <ul className="rows">
+                  {shown.map((i) => {
+                    const overdue = isOverdue(i, today)
+                    return (
+                    <SortableRow key={i.id} id={i.id} disabled={editing?.id === i.id}
+                      className={'row item' + (i.state === 'done' ? ' done' : overdue ? ' overdue' : '')}>
+                      {(handle) => editing?.id === i.id ? (
+                        <form className="edit" onSubmit={save}>
+                          <input value={editing.title} autoFocus aria-label="Item text"
+                            onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+                            onKeyDown={(e) => e.key === 'Escape' && setEditing(null)} />
+                          <label className="date-field">Due date (optional)
+                            <input type="date" value={editing.dueDate}
+                              onChange={(e) => setEditing({ ...editing, dueDate: e.target.value })}
+                              onKeyDown={(e) => e.key === 'Escape' && setEditing(null)} />
+                          </label>
+                          {editing.dueDate && <button type="button" className="btn ghost sm" onClick={() => setEditing({ ...editing, dueDate: '' })}>Remove date</button>}
+                          <button className="btn primary sm">Save</button>
+                          <button type="button" className="btn sm" onClick={() => setEditing(null)}>Cancel</button>
+                        </form>
+                      ) : (
+                        <>
+                          <button type="button" className="drag" aria-label="Drag to reorder" {...handle}>⠿</button>
+                          <label className="check">
+                            <input type="checkbox" checked={i.state === 'done'} onChange={() => toggle(i)} aria-label={`Mark "${i.title}" as ${i.state === 'open' ? 'done' : 'open'}`} />
+                            <span className="item-title">{i.title}</span>
+                          </label>
+                          {i.due_date && <span className={'due' + (overdue ? ' overdue-text' : '')}>{formatDueDate(i.due_date, today)}</span>}
+                          <button className="btn ghost sm" onClick={() => setEditing({ id: i.id, title: i.title, dueDate: i.due_date || '', originalDueDate: i.due_date || '' })}>Edit</button>
+                          <button className="btn ghost sm danger" onClick={() => del(i)}>Delete</button>
+                        </>
+                      )}
+                    </SortableRow>
+                    )
+                  })}
+                </ul>
+              </SortableContext>
+            </DndContext>
+          )}
+      </main>
+      {clearing && (
+        <Confirm text={`Clear ${done.length} completed item(s)? This cannot be undone.`}
+          onYes={clearDone} onNo={() => setClearing(false)} />
+      )}
+    </>
+  )
+}
+
+function SortableRow({ id, disabled, className, children }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled })
+  const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }
+  return (
+    <li ref={setNodeRef} style={style} className={className}>
+      {children({ ...attributes, ...listeners })}
+    </li>
+  )
+}
