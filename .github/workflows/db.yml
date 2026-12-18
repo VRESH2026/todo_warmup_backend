@@ -293,16 +293,18 @@ jobs:
           test "$collation" = "utf8mb4_0900_as_cs"             || { echo "expected utf8mb4_0900_as_cs"; exit 1; }
 
       - name: Alembic and schema.sql agree
-        # Compares the shape both paths produce. Length and precision are
+        # Compares the shape both paths produce. Precision and defaults are
         # deliberately excluded: schema.sql uses DATETIME(6) and adds defaults
-        # so plain INSERTs work, which Alembic does not.
+        # so plain INSERTs work, which Alembic does not. alembic_version is
+        # excluded too - it is Alembic's own bookkeeping, and the schema.sql
+        # route creates it with `alembic stamp head` rather than in the file.
         run: |
           shape() {
             mysql -h 127.0.0.1 -P 3306 -uroot -N -B -e "
               SELECT table_name, column_name, data_type,
                      IFNULL(character_maximum_length,-1), is_nullable
                 FROM information_schema.columns
-               WHERE table_schema='$1'
+               WHERE table_schema='$1' AND table_name <> 'alembic_version'
                ORDER BY table_name, column_name;"
           }
           shape todo_app     > /tmp/from-schema-sql.txt
