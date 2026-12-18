@@ -180,7 +180,7 @@ function ListViewContent({ id }) {
                         </form>
                       ) : (
                         <>
-                          <button type="button" className="drag" aria-label="Drag to reorder" {...handle}>⠿</button>
+                          <button type="button" className="drag" aria-label={`Reorder "${i.title}"`} {...handle}>⠿</button>
                           <label className="check">
                             <input type="checkbox" checked={i.state === 'done'} onChange={() => toggle(i)} aria-label={`Mark "${i.title}" as ${i.state === 'open' ? 'done' : 'open'}`} />
                             <span className="item-title">{i.title}</span>
