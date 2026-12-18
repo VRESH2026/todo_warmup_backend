@@ -3,10 +3,10 @@
 The unit tests run on SQLite, so nothing else exercises the application
 against the database it is being ported to. This walks the endpoints that
 touch the schema - including the drag-and-drop reorder - and fails loudly if
-any of them disagree with db/schema.sql.
+any of them disagree with apps/backend/app/db/schema.sql.
 
 Run from apps/backend/app with APP_DATABASE_URL pointing at a MySQL database
-that already has db/schema.sql applied.
+that already has apps/backend/app/db/schema.sql applied.
 """
 import os
 import secrets

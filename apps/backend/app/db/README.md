@@ -14,8 +14,8 @@ PostgreSQL database.
 From the repository root:
 
 ```bash
-mysql --host=<host> --port=<port> --user=<user> --password <database> < db/schema.sql
-mysql --host=<host> --port=<port> --user=<user> --password <database> < db/seed.sql
+mysql --host=<host> --port=<port> --user=<user> --password <database> < apps/backend/app/db/schema.sql
+mysql --host=<host> --port=<port> --user=<user> --password <database> < apps/backend/app/db/seed.sql
 ```
 
 Both files are safe to run more than once.

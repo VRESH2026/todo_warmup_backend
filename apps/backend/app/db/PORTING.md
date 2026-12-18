@@ -1,7 +1,7 @@
 # Porting the database from PostgreSQL 16 to MySQL 8
 
 The app's tables are currently defined by two Alembic migrations against
-PostgreSQL. `db/schema.sql` is the same schema expressed for MySQL 8, with
+PostgreSQL. `apps/backend/app/db/schema.sql` is the same schema expressed for MySQL 8, with
 identical table, column and index names, so the SQLAlchemy models in
 `apps/backend/app/db/models.py` bind to it unchanged.
 
@@ -20,7 +20,7 @@ Consequences:
   `+00:00` suffix, so `created_at` in API responses changes from
   `2026-12-16T10:30:00+00:00` to `2026-12-16T10:30:00`. Any client that parses
   it as UTC-by-assumption is fine; one that requires an explicit offset is not.
-- **Plain `DATETIME` truncates microseconds.** `db/schema.sql` therefore uses
+- **Plain `DATETIME` truncates microseconds.** `apps/backend/app/db/schema.sql` therefore uses
   `DATETIME(6)`, which preserves the precision Python's `datetime` carries. Had
   it used bare `DATETIME`, timestamps would silently round to the second and any
   test comparing exact values would fail.
@@ -155,7 +155,7 @@ def upgrade() -> None:
 The MySQL form is exercised by `.github/workflows/db.yml`, which runs it
 against a real server and checks the resulting order.
 
-`db/schema.sql` is unaffected — it creates `position` with its default rather
+`apps/backend/app/db/schema.sql` is unaffected — it creates `position` with its default rather
 than migrating into it — so this only matters for databases that already hold
 data, and for anyone running Alembic against MySQL.
 
@@ -168,7 +168,7 @@ to run against MySQL as-is, so the normal path on a fresh database is still:
 alembic upgrade head
 ```
 
-`db/schema.sql` exists to be *read* — a single reviewable file showing exactly
+`apps/backend/app/db/schema.sql` exists to be *read* — a single reviewable file showing exactly
 what MySQL ends up with, and a fast way to provision a database without a
 Python environment. If you provision from it, tell Alembic the migrations are
 already applied so it does not try to create the tables twice:
@@ -187,7 +187,7 @@ Three checks were run.
    dialect. This catches malformed SQL, not invalid semantics.
 2. **Agreement with the models.** The models were reproduced verbatim and
    SQLAlchemy was asked to emit MySQL DDL for them. Every table name, column
-   name, column type and index name in `db/schema.sql` matches that output.
+   name, column type and index name in `apps/backend/app/db/schema.sql` matches that output.
    The deliberate differences are: `DATETIME(6)` instead of `DATETIME`,
    `DEFAULT CURRENT_TIMESTAMP(6)` and `DEFAULT 0` added so plain `INSERT`s
    work, explicitly named foreign keys, and an explicit
@@ -199,6 +199,6 @@ Three checks were run.
    the ownership rule, cascade delete, case-insensitive email uniqueness and
    the stored password hash all exercised directly. These now run on every
    change under `db/` via `.github/workflows/db.yml`; see the Tests section of
-   `db/README.md`.
+   `apps/backend/app/db/README.md`.
 
 Still outstanding: running the project's own test suite against MySQL.

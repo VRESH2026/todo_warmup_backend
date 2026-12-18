@@ -1,6 +1,7 @@
 name: Database
 
-# Applies db/schema.sql and db/seed.sql to a real MySQL 8 and asserts the
+# Applies the schema and seed in apps/backend/app/db to a real MySQL 8 and
+# asserts the
 # behaviour the schema is relied on for. The existing CI job runs the Python
 # tests against SQLite, which cannot catch a MySQL-specific regression:
 # SQLite has no ENUM, does not enforce foreign keys unless asked, and compares
@@ -10,12 +11,10 @@ name: Database
 on:
   push:
     paths:
-      - 'db/**'
       - 'apps/backend/**'
       - '.github/workflows/db.yml'
   pull_request:
     paths:
-      - 'db/**'
       - 'apps/backend/**'
       - '.github/workflows/db.yml'
   workflow_dispatch:
@@ -77,18 +76,18 @@ jobs:
           echo "MySQL never became ready"; exit 1
 
       - name: Apply schema.sql
-        run: mysql -h 127.0.0.1 -P 3306 -uroot --show-warnings "$DB" < db/schema.sql
+        run: mysql -h 127.0.0.1 -P 3306 -uroot --show-warnings "$DB" < apps/backend/app/db/schema.sql
 
       - name: Apply schema.sql again (must be re-runnable)
         # MySQL has no CREATE INDEX IF NOT EXISTS, so indexes are declared inside
         # each CREATE TABLE. If anyone splits them back out, this step fails with
         # errno 1061 instead of the problem reaching a real database.
-        run: mysql -h 127.0.0.1 -P 3306 -uroot "$DB" < db/schema.sql
+        run: mysql -h 127.0.0.1 -P 3306 -uroot "$DB" < apps/backend/app/db/schema.sql
 
       - name: Apply seed.sql twice (must be idempotent)
         run: |
-          mysql -h 127.0.0.1 -P 3306 -uroot "$DB" < db/seed.sql
-          mysql -h 127.0.0.1 -P 3306 -uroot "$DB" < db/seed.sql
+          mysql -h 127.0.0.1 -P 3306 -uroot "$DB" < apps/backend/app/db/seed.sql
+          mysql -h 127.0.0.1 -P 3306 -uroot "$DB" < apps/backend/app/db/seed.sql
 
       - name: Seed produced the counts the README promises
         run: |
@@ -177,7 +176,7 @@ jobs:
       - name: MySQL rewrite of the position backfill produces the same order
         # The Alembic migration backfills with UPDATE ... FROM, which is
         # PostgreSQL-only syntax. This is the MySQL equivalent documented in
-        # db/PORTING.md; running it here proves it is valid MySQL and orders
+        # apps/backend/app/db/PORTING.md; running it here proves it is valid MySQL and orders
         # rows the same way (by id within each list).
         run: |
           mysql -h 127.0.0.1 -P 3306 -uroot "$DB" -e "
@@ -208,7 +207,7 @@ jobs:
   app:
     # Runs the real FastAPI app against MySQL. The project's own tests use
     # SQLite, so without this nothing checks that the application and
-    # db/schema.sql actually agree.
+    # apps/backend/app/db/schema.sql actually agree.
     runs-on: ubuntu-latest
 
     services:
@@ -259,17 +258,17 @@ jobs:
           done
           echo "MySQL never became ready"; exit 1
 
-      - name: Create the schema from db/schema.sql
-        run: mysql -h 127.0.0.1 -P 3306 -uroot todo_app < db/schema.sql
+      - name: Create the schema from schema.sql
+        run: mysql -h 127.0.0.1 -P 3306 -uroot todo_app < apps/backend/app/db/schema.sql
 
       - name: Drive the app against MySQL
         working-directory: apps/backend/app
         env:
           APP_DATABASE_URL: mysql+pymysql://root:ci-throwaway@127.0.0.1:3306/todo_app
-        run: python ../../../db/check_app_on_mysql.py
+        run: python db/check_app_on_mysql.py
 
       - name: alembic upgrade head on MySQL
-        # db/PORTING.md section 5 claims the position migration's backfill is
+        # apps/backend/app/db/PORTING.md section 5 claims the position migration's backfill is
         # PostgreSQL-only syntax and stops Alembic on MySQL. This checks that
         # claim rather than trusting it. If Alembic ever succeeds here, the
         # migration has been made portable and PORTING.md needs updating -
