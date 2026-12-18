@@ -80,8 +80,8 @@ export default function Lists() {
                         <strong>{l.name}</strong>
                         <span className={'badge' + (l.open ? '' : ' zero')}>{l.open} open</span>
                       </Link>
-                      <button className="btn ghost sm" onClick={() => setEditing({ id: l.id, name: l.name })}>Rename</button>
-                      <button className="btn ghost sm danger" onClick={() => setDeleting(l)}>Delete</button>
+                      <button className="btn ghost sm" aria-label={`Rename "${l.name}"`} onClick={() => setEditing({ id: l.id, name: l.name })}>Rename</button>
+                      <button className="btn ghost sm danger" aria-label={`Delete "${l.name}"`} onClick={() => setDeleting(l)}>Delete</button>
                     </>
                   )}
                 </li>
