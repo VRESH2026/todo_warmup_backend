@@ -87,7 +87,7 @@ Open <http://localhost:5030>. Edits to files in `apps/frontend/app/src` reload i
 
 ### Without containers
 
-Backend: Start MySQL 8 and create the database first (`db/schema.sql` can create the tables, or let Alembic do it). Set `DATABASE_URL` and `SECRET_KEY` in the terminal you will use for both Alembic and FastAPI. Compose reads the project `.env` automatically, but these commands need the variables in their environment.
+Backend: Start MySQL 8 and create the database first (`apps/backend/app/db/schema.sql` can create the tables, or let Alembic do it). Set `DATABASE_URL` and `SECRET_KEY` in the terminal you will use for both Alembic and FastAPI. Compose reads the project `.env` automatically, but these commands need the variables in their environment.
 
 ```bash
 cd apps/backend/app

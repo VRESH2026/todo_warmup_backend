@@ -12,14 +12,14 @@
 -- schema without a single code change.
 --
 -- Apply with:
---   mysql --host=<host> --port=<port> --user=<user> --password <database> < db/schema.sql
+--   mysql --host=<host> --port=<port> --user=<user> --password <database> < apps/backend/app/db/schema.sql
 --
 -- Re-running this file on a database that already has the schema is safe: the
 -- indexes are declared inside each CREATE TABLE, so IF NOT EXISTS covers them
 -- too. (MySQL has no CREATE INDEX IF NOT EXISTS, so separate CREATE INDEX
 -- statements would fail with errno 1061 on a second run.)
 --
--- Verified against MySQL 8.4.9. See db/PORTING.md for the four behavioural
+-- Verified against MySQL 8.4.9. See apps/backend/app/db/PORTING.md for the four behavioural
 -- differences MySQL introduces.
 
 SET NAMES utf8mb4;

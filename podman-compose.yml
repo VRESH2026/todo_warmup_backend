@@ -1,7 +1,8 @@
 services:
   db:
     image: mysql:8
-    # Match db/schema.sql: utf8mb4 tables with a case-insensitive collation.
+    # Match apps/backend/app/db/schema.sql: utf8mb4 tables with a
+    # case-insensitive collation.
     # users.email is pinned to a case-sensitive one by its own migration, so
     # duplicate emails behave the same here as they do on PostgreSQL.
     command:

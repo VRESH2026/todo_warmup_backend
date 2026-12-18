@@ -1,21 +1,24 @@
 # Database (MySQL 8)
 
-The schema for MySQL 8, translated from the Alembic migrations that define the
-PostgreSQL database.
+Everything about the database lives in this folder, beside the SQLAlchemy
+models and the engine that use it.
 
 | File | Purpose |
 |---|---|
-| [`schema.sql`](schema.sql) | The schema. Table, column and index names match the Alembic migrations exactly, so the SQLAlchemy models in `apps/backend/app/db/models.py` bind to it without a code change. |
+| [`models.py`](models.py) | The SQLAlchemy models. |
+| [`connection.py`](connection.py) | Engine and session setup, and the `DATABASE_URL` normalisation. |
+| [`schema.sql`](schema.sql) | The whole schema in one file. Table, column and index names match the Alembic migrations exactly, so the models bind to it without a code change. |
 | [`seed.sql`](seed.sql) | A test account with three lists and a mix of open and done items, plus a second account for testing user isolation. Idempotent. |
-| [`PORTING.md`](PORTING.md) | The behavioural differences MySQL introduces, and the changes the app and compose files need in order to switch. Read before switching. |
+| [`PORTING.md`](PORTING.md) | What changed in moving from PostgreSQL to MySQL, and the behaviour that differs between them. Read before touching the schema. |
+| [`check_app_on_mysql.py`](check_app_on_mysql.py) | Drives the live app against MySQL; run by CI. |
 
 ## Applying it
 
 From the repository root:
 
 ```bash
-mysql --host=<host> --port=<port> --user=<user> --password <database> < db/schema.sql
-mysql --host=<host> --port=<port> --user=<user> --password <database> < db/seed.sql
+mysql --host=<host> --port=<port> --user=<user> --password <database> < apps/backend/app/db/schema.sql
+mysql --host=<host> --port=<port> --user=<user> --password <database> < apps/backend/app/db/seed.sql
 ```
 
 Both files are safe to run more than once.

@@ -1,6 +1,6 @@
 # Porting the database from PostgreSQL 16 to MySQL 8
 
-The app's tables are defined by four Alembic migrations. `db/schema.sql` is the
+The app's tables are defined by four Alembic migrations. `apps/backend/app/db/schema.sql` is the
 same schema expressed as a single file for MySQL 8, with
 identical table, column and index names, so the SQLAlchemy models in
 `apps/backend/app/db/models.py` bind to it unchanged.
@@ -20,7 +20,7 @@ Consequences:
   `+00:00` suffix, so `created_at` in API responses changes from
   `2026-12-16T10:30:00+00:00` to `2026-12-16T10:30:00`. Any client that parses
   it as UTC-by-assumption is fine; one that requires an explicit offset is not.
-- **Plain `DATETIME` truncates microseconds.** `db/schema.sql` therefore uses
+- **Plain `DATETIME` truncates microseconds.** `apps/backend/app/db/schema.sql` therefore uses
   `DATETIME(6)`, which preserves the precision Python's `datetime` carries. Had
   it used bare `DATETIME`, timestamps would silently round to the second and any
   test comparing exact values would fail.
@@ -93,25 +93,35 @@ accepted strings are identical, so the API contract does not change, but:
 
 ## 4. The driver and URL change
 
-`apps/backend/app/db/connection.py` rewrites `postgres://` and `postgresql://`
-prefixes to `postgresql+psycopg`. A MySQL URL passes through that loop
-untouched, so **no change to `connection.py` is required**:
-
 ```
 DATABASE_URL=mysql+pymysql://user:password@host:3306/todo?ssl_verify_cert=true&ssl_verify_identity=true
 ```
 
+`apps/backend/app/db/connection.py` used to rewrite `postgres://` and
+`postgresql://` prefixes to `postgresql+psycopg`, because that is the shape
+Render hands out. It now normalises the MySQL equivalent instead: a bare
+`mysql://` URL would send SQLAlchemy looking for MySQLdb, which is not
+installed, so it is rewritten to `mysql+pymysql://`. A URL that already names
+the driver is left alone.
+
 What changed alongside it:
 
-- `requirements.txt` — `PyMySQL` added. `cryptography` was already there, which
-  is what MySQL 8's default `caching_sha2_password` authentication needs.
-  `psycopg` is deliberately left in place, so rolling back to PostgreSQL does
-  not also need a dependency change.
+- `requirements.txt` — `psycopg[binary]` removed, `PyMySQL` added.
+  `cryptography` was already there, which is what MySQL 8's default
+  `caching_sha2_password` authentication needs.
 - `podman-compose.yml` — the `postgres:16-alpine` service is now `mysql:8`,
   with `MYSQL_*` variables, a `mysqladmin ping` healthcheck, a server collation
   matching `schema.sql`, and host port 3307 so it does not clash with a MySQL
   already installed on the machine.
 - `.env.example` — `POSTGRES_*` replaced by `MYSQL_*`.
+- `connection.py` also loses `_ensure_user_activity_day_is_datetime()`, which
+  guarded on the PostgreSQL dialect and altered a `user_activity` table that
+  does not exist in this project.
+
+**With `psycopg` gone there is no longer a rollback path that does not touch
+`requirements.txt`.** Anything still pointed at a PostgreSQL `DATABASE_URL` —
+the deployed Render service included — will fail to start until it is moved to
+MySQL.
 
 Still open: **the hosting plan.** Render offers managed PostgreSQL but **not**
 MySQL, so the production database has to live off-platform and be reached over
@@ -145,7 +155,7 @@ are the usual culprits.
 
 ## 6. The email collation has to survive the Alembic path too
 
-Section 2 covers why `users.email` is case-sensitive. `db/schema.sql` declares
+Section 2 covers why `users.email` is case-sensitive. `apps/backend/app/db/schema.sql` declares
 it inline, but compose builds the schema with `alembic upgrade head`, not with
 `schema.sql` — so without a migration MySQL would fall back to its
 case-insensitive default and quietly stop agreeing with PostgreSQL.
@@ -176,7 +186,7 @@ to run against MySQL as-is, so the normal path on a fresh database is still:
 alembic upgrade head
 ```
 
-`db/schema.sql` exists to be *read* — a single reviewable file showing exactly
+`apps/backend/app/db/schema.sql` exists to be *read* — a single reviewable file showing exactly
 what MySQL ends up with, and a fast way to provision a database without a
 Python environment. If you provision from it, tell Alembic the migrations are
 already applied so it does not try to create the tables twice:
@@ -195,7 +205,7 @@ Three checks were run.
    dialect. This catches malformed SQL, not invalid semantics.
 2. **Agreement with the models.** The models were reproduced verbatim and
    SQLAlchemy was asked to emit MySQL DDL for them. Every table name, column
-   name, column type and index name in `db/schema.sql` matches that output.
+   name, column type and index name in `apps/backend/app/db/schema.sql` matches that output.
    The deliberate differences are: `DATETIME(6)` instead of `DATETIME`,
    `DEFAULT CURRENT_TIMESTAMP(6)` and `DEFAULT 0` added so plain `INSERT`s
    work, explicitly named foreign keys, and an explicit
@@ -207,6 +217,6 @@ Three checks were run.
    the ownership rule, cascade delete, case-insensitive email uniqueness and
    the stored password hash all exercised directly. These now run on every
    change under `db/` via `.github/workflows/db.yml`; see the Tests section of
-   `db/README.md`.
+   `apps/backend/app/db/README.md`.
 
 Still outstanding: running the project's own test suite against MySQL.
