@@ -9,7 +9,7 @@ export function ThemeControl() {
   return (
     <label className="theme-control">
       Theme
-      <select value={theme} onChange={(e) => { setTheme(e.target.value); setChoice(e.target.value) }}>
+      <select aria-label="Theme" value={theme} onChange={(e) => { setTheme(e.target.value); setChoice(e.target.value) }}>
         <option value="system">System</option>
         <option value="light">Light</option>
         <option value="dark">Dark</option>
@@ -42,8 +42,8 @@ export function Confirm({ text, onYes, onNo }) {
   }, [onNo])
   return (
     <div className="overlay" onClick={onNo}>
-      <div className="card dialog" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <p>{text}</p>
+      <div className="card dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-text" onClick={(e) => e.stopPropagation()}>
+        <p id="confirm-text">{text}</p>
         <div className="actions">
           <button className="btn" onClick={onNo} autoFocus>Cancel</button>
           <button className="btn primary danger-fill" onClick={onYes}>Delete</button>

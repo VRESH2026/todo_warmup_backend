@@ -24,7 +24,7 @@ function ListViewContent({ id }) {
   const [dueDate, setDueDate] = useState('')
   const [today, setToday] = useState(localDate)
   const [error, setError] = useState('')
-  const [editing, setEditing] = useState(null) // { id, title, dueDate, originalDueDate }
+  const [editing, setEditing] = useState(null)
   const [filter, setFilter] = useState('All')
   const [clearing, setClearing] = useState(false)
   const saveQueue = useRef(Promise.resolve())
@@ -39,16 +39,13 @@ function ListViewContent({ id }) {
   async function load() {
     const version = ++loadVersion.current
     while (version === loadVersion.current) {
-      // A reload must not replace optimistic ordering with a pre-save snapshot.
       const queue = saveQueue.current
       await queue
       if (version !== loadVersion.current) return
       if (queue !== saveQueue.current) continue
-
       try {
         const next = await api(`/lists/${id}`)
         if (version !== loadVersion.current) return
-        // Another reorder started during the GET. Retry after that save.
         if (queue !== saveQueue.current) continue
         setList(next)
       } catch (e) {
@@ -110,20 +107,17 @@ function ListViewContent({ id }) {
   const done = list.items.filter((i) => i.state === 'done')
   const shown = filter === 'Open' ? open : filter === 'Done' ? done : [...open, ...done]
 
-  // Reorder within a state group (done items stay below open ones), then save the full order.
   async function onDragEnd({ active, over }) {
     if (!over) return
     const ids = reorderIds(list.items, filter, active.id, over.id)
     if (!ids) return
     const byId = new Map(list.items.map((x) => [x.id, x]))
     setList({ ...list, items: ids.map((x) => byId.get(x)) })
-    // Save one reorder at a time, in drag order, so a slow older save can't land after a newer one.
     pendingSaves.current += 1
     saveQueue.current = saveQueue.current.then(async () => {
       try { await api(`/lists/${id}/items/order`, { method: 'PUT', body: { item_ids: ids } }); setError('') }
       catch (e) {
         setError(e.message)
-        // Only resync once the queue is drained; a later queued save will set the order itself.
         if (pendingSaves.current === 1) load()
       } finally { pendingSaves.current -= 1 }
     })
@@ -135,7 +129,7 @@ function ListViewContent({ id }) {
       <main className="page">
         <Link to="/" className="back">← All lists</Link>
         <h1 className="title">{list.name}</h1>
-        <p className="count"><span>{open.length}</span> open · {done.length} done</p>
+        <p className="count" aria-live="polite" aria-atomic="true"><span>{open.length}</span> open · {done.length} done</p>
 
         <form className="add add-item" onSubmit={add}>
           <input placeholder="Add an item…" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="New item" />
@@ -186,20 +180,14 @@ function ListViewContent({ id }) {
                         </form>
                       ) : (
                         <>
-                          <button type="button" className="grip" aria-label={`Reorder "${i.title}"`} title="Drag to reorder" {...handle}>⠿</button>
+                          <button type="button" className="drag" aria-label={`Reorder "${i.title}"`} {...handle}>⠿</button>
                           <label className="check">
-                            <input type="checkbox" checked={i.state === 'done'} onChange={() => toggle(i)}
-                              aria-label={`Mark "${i.title}" as ${i.state === 'done' ? 'not done' : 'done'}`} />
-                            <span className="box" />
-                            <span className="item-copy">
-                              <span className="text">{i.title}</span>
-                              {i.due_date && <time className="item-due" dateTime={i.due_date}>
-                                {overdue ? 'Overdue: ' : 'Due: '}{formatDueDate(i.due_date)}
-                              </time>}
-                            </span>
+                            <input type="checkbox" checked={i.state === 'done'} onChange={() => toggle(i)} aria-label={`Mark "${i.title}" as ${i.state === 'open' ? 'done' : 'open'}`} />
+                            <span className="item-title">{i.title}</span>
                           </label>
+                          {i.due_date && <span className={'due' + (overdue ? ' overdue-text' : '')}>{formatDueDate(i.due_date, today)}</span>}
                           <button className="btn ghost sm" onClick={() => setEditing({ id: i.id, title: i.title, dueDate: i.due_date || '', originalDueDate: i.due_date || '' })}>Edit</button>
-                          <button className="btn ghost sm danger" onClick={() => del(i)} aria-label={`Delete "${i.title}"`}>Delete</button>
+                          <button className="btn ghost sm danger" onClick={() => del(i)}>Delete</button>
                         </>
                       )}
                     </SortableRow>
@@ -210,17 +198,19 @@ function ListViewContent({ id }) {
             </DndContext>
           )}
       </main>
-      {clearing && <Confirm text={`Delete ${done.length} completed item(s)?`} onYes={clearDone} onNo={() => setClearing(false)} />}
+      {clearing && (
+        <Confirm text={`Clear ${done.length} completed item(s)? This cannot be undone.`}
+          onYes={clearDone} onNo={() => setClearing(false)} />
+      )}
     </>
   )
 }
 
-// One draggable row. The handle (grip button) carries the drag listeners so the checkbox and buttons stay clickable.
 function SortableRow({ id, disabled, className, children }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled })
-  const style = { transform: CSS.Translate.toString(transform), transition }
+  const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }
   return (
-    <li ref={setNodeRef} style={style} className={className + (isDragging ? ' dragging' : '')}>
+    <li ref={setNodeRef} style={style} className={className}>
       {children({ ...attributes, ...listeners })}
     </li>
   )
