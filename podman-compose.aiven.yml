@@ -1,0 +1,15 @@
+# Run the backend against the Aiven MySQL instead of the local "db" container.
+# Leaves podman-compose.yml untouched, so everyone else keeps the local database.
+#
+# Needs AIVEN_DATABASE_URL in .env (see .env.example). The CA file is
+# apps/backend/app/aiven-ca.pem, which is what the URL's ssl_ca=/app/aiven-ca.pem points at.
+#
+# Run (--no-deps keeps the local db from starting):
+#   podman-compose -f podman-compose.yml -f podman-compose.aiven.yml up --no-deps backend frontend
+#
+# Warning: the backend runs "alembic upgrade head" on start, which changes the
+# remote database. Try it on a scratch database first.
+services:
+  backend:
+    environment:
+      DATABASE_URL: ${AIVEN_DATABASE_URL:?Set AIVEN_DATABASE_URL in .env}

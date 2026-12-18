@@ -19,13 +19,12 @@
 -- too. (MySQL has no CREATE INDEX IF NOT EXISTS, so separate CREATE INDEX
 -- statements would fail with errno 1061 on a second run.)
 --
--- Verified against MySQL 8.4.9. See apps/backend/app/db/PORTING.md for the four behavioural
--- differences MySQL introduces.
+-- Verified against MySQL 8.4.9.
 
 SET NAMES utf8mb4;
 -- Store and return UTC. The application writes timezone-aware UTC datetimes;
 -- MySQL has no "timestamp with time zone", so the offset is not persisted and
--- every connection must agree that stored values are UTC. See PORTING.md.
+-- every connection must agree that stored values are UTC.
 SET time_zone = '+00:00';
 
 -- ---------------------------------------------------------------- users ----

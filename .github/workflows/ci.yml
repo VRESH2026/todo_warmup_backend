@@ -227,9 +227,9 @@ jobs:
 
       - name: MySQL rewrite of the position backfill produces the same order
         # The Alembic migration backfills with UPDATE ... FROM, which is
-        # PostgreSQL-only syntax. This is the MySQL equivalent documented in
-        # apps/backend/app/db/PORTING.md; running it here proves it is valid MySQL and orders
-        # rows the same way (by id within each list).
+        # PostgreSQL-only syntax. This is the MySQL equivalent; running it here
+        # proves it is valid MySQL and orders rows the same way (by id within
+        # each list).
         run: |
           mysql -h 127.0.0.1 -P 3306 -uroot "$DB" -e "
             UPDATE todos SET position = 99;

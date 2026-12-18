@@ -224,3 +224,32 @@ __marimo__/
 
 # Vitest browser-mode artifacts
 .vitest/
+
+# Environment files: keep the example, ignore the rest
+.env.*
+!.env.example
+
+# Node / frontend (the frontend .gitignore misses these)
+node_modules/
+.vite/
+*.tsbuildinfo
+npm-debug.log*
+
+# Local database data and dumps (MySQL volumes, backups)
+mysql-data/
+*.sql.gz
+*.dump
+*.sqlite3
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.idea/
+*.swp
+*.swo
+
+# Claude Code local settings (can hold personal config)
+.claude/settings.local.json
