@@ -18,7 +18,7 @@ Todo Warmup monorepo: a FastAPI backend (`apps/backend`) and a React/Vite fronte
 
 - Python 3.14
 - [FastAPI](https://fastapi.tiangolo.com/) (`fastapi[standard]`)
-- PostgreSQL 16 + SQLAlchemy + Alembic migrations
+- MySQL 8 + SQLAlchemy + Alembic migrations
 - JWT auth (PyJWT) with bcrypt password hashing
 
 **Frontend**
@@ -48,7 +48,7 @@ Todo Warmup monorepo: a FastAPI backend (`apps/backend`) and a React/Vite fronte
 │           ├── migrations/    # Alembic migrations
 │           ├── schemas.py     # Pydantic request/response models
 │           └── requirements.txt
-├── podman-compose.yml         # Postgres + API + frontend on app-net
+├── podman-compose.yml         # MySQL + API + frontend on app-net
 ├── podman-compose.dev.yml     # Dev-only frontend with live reload (Vite)
 └── .env.example
 ```
@@ -57,13 +57,13 @@ Todo Warmup monorepo: a FastAPI backend (`apps/backend`) and a React/Vite fronte
 
 ### With Podman (recommended)
 
-From the repository root, copy `.env.example` to `.env` (`cp .env.example .env`, or `Copy-Item .env.example .env` in PowerShell). Replace `POSTGRES_PASSWORD` and `SECRET_KEY` with two different values, generated separately with `openssl rand -hex 32`. Then run:
+From the repository root, copy `.env.example` to `.env` (`cp .env.example .env`, or `Copy-Item .env.example .env` in PowerShell). Replace `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` and `SECRET_KEY` with three different values, generated separately with `openssl rand -hex 32`. Then run:
 
 ```bash
 podman-compose up --build
 ```
 
-This starts Postgres, the API and the frontend:
+This starts MySQL, the API and the frontend:
 
 - Frontend: <http://localhost:5030>
 - API: <http://localhost:8040> (docs at <http://localhost:8040/docs>)
@@ -87,7 +87,7 @@ Open <http://localhost:5030>. Edits to files in `apps/frontend/app/src` reload i
 
 ### Without containers
 
-Backend: Start PostgreSQL and create the database first. Set `DATABASE_URL` and `SECRET_KEY` in the terminal you will use for both Alembic and FastAPI. Compose reads the project `.env` automatically, but these commands need the variables in their environment.
+Backend: Start MySQL 8 and create the database first (`apps/backend/app/db/schema.sql` can create the tables, or let Alembic do it). Set `DATABASE_URL` and `SECRET_KEY` in the terminal you will use for both Alembic and FastAPI. Compose reads the project `.env` automatically, but these commands need the variables in their environment.
 
 ```bash
 cd apps/backend/app
@@ -119,13 +119,13 @@ CORS only matters if something calls the API directly from another origin.
 
 ## Configuration
 
-Copy `.env.example` to `.env` and set the values. Compose refuses to start without `POSTGRES_PASSWORD` and `SECRET_KEY`.
+Copy `.env.example` to `.env` and set the values. Compose refuses to start without `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` and `SECRET_KEY`.
 
 | Variable                      | Default                 | Description                                                        |
 | ----------------------------- | ----------------------- | ------------------------------------------------------------------ |
 | `SECRET_KEY`                  | _required_              | JWT signing key, at least 32 chars, not `change-me...` (`openssl rand -hex 32`) |
-| `DATABASE_URL`                | _required_              | Postgres URL (set by compose); `postgres://` is mapped to psycopg 3 |
-| `POSTGRES_USER` / `POSTGRES_DB` / `POSTGRES_PASSWORD` | `todo` / `todo` / _required_ | Database credentials used by compose |
+| `DATABASE_URL`                | _required_              | MySQL URL (set by compose), e.g. `mysql+pymysql://todo:pw@db:3306/todo` |
+| `MYSQL_USER` / `MYSQL_DATABASE` / `MYSQL_PASSWORD` / `MYSQL_ROOT_PASSWORD` | `todo` / `todo` / _required_ / _required_ | Database credentials used by compose |
 | `CORS_ORIGINS`                | `http://localhost:5030,http://localhost:5173` | Comma-separated allowed frontend origin(s) (compose container and Vite dev server) |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `10080` (7 days)        | Lifetime of access tokens                                          |
 | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` / `DB_POOL_RECYCLE_SECONDS` | `5` / `10` / `1800` | Connection pool tuning |
@@ -197,4 +197,4 @@ podman run -p 5030:80 -e BACKEND_URL=http://host.docker.internal:8040 todo-warmu
 
 ## Status
 
-Compose runs Postgres, the API and the frontend on the shared `app-net` network (the frontend is at <http://localhost:5030> and proxies `/api` to the backend); the API waits for Postgres to be healthy, then runs `alembic upgrade head` on startup.
+Compose runs MySQL, the API and the frontend on the shared `app-net` network (the frontend is at <http://localhost:5030> and proxies `/api` to the backend); the API waits for MySQL to be healthy, then runs `alembic upgrade head` on startup.

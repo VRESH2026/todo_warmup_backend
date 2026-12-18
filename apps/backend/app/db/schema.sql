@@ -5,6 +5,7 @@
 --   ae92ca035038_create_users_and_todos_tables.py
 --   7b1c459f2d6a_add_item_due_date.py
 --   c3d5e7f9a1b2_add_item_position.py
+--   d4e6f8a0b2c3_mysql_email_collation.py
 --
 -- Table names, column names and index names match those migrations exactly, so
 -- the existing SQLAlchemy models in apps/backend/app/db/models.py bind to this

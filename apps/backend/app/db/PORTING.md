@@ -1,11 +1,11 @@
 # Porting the database from PostgreSQL 16 to MySQL 8
 
-The app's tables are currently defined by two Alembic migrations against
-PostgreSQL. `apps/backend/app/db/schema.sql` is the same schema expressed for MySQL 8, with
+The app's tables are defined by four Alembic migrations. `apps/backend/app/db/schema.sql` is the
+same schema expressed as a single file for MySQL 8, with
 identical table, column and index names, so the SQLAlchemy models in
 `apps/backend/app/db/models.py` bind to it unchanged.
 
-Five differences are *not* cosmetic. Read these before switching.
+Six differences are *not* cosmetic. Read these before switching.
 
 ## 1. MySQL has no `timestamp with time zone`
 
@@ -93,71 +93,89 @@ accepted strings are identical, so the API contract does not change, but:
 
 ## 4. The driver and URL change
 
-`apps/backend/app/db/connection.py` rewrites `postgres://` and `postgresql://`
-prefixes to `postgresql+psycopg`. A MySQL URL passes through that loop
-untouched, so **no change to `connection.py` is required**:
-
 ```
 DATABASE_URL=mysql+pymysql://user:password@host:3306/todo?ssl_verify_cert=true&ssl_verify_identity=true
 ```
 
-What does need changing:
+`apps/backend/app/db/connection.py` used to rewrite `postgres://` and
+`postgresql://` prefixes to `postgresql+psycopg`, because that is the shape
+Render hands out. It now normalises the MySQL equivalent instead: a bare
+`mysql://` URL would send SQLAlchemy looking for MySQLdb, which is not
+installed, so it is rewritten to `mysql+pymysql://`. A URL that already names
+the driver is left alone.
 
-- `requirements.txt` — add `PyMySQL` (and `cryptography`, which PyMySQL needs
-  for MySQL 8's default `caching_sha2_password` authentication). `psycopg` can
-  stay until the move is proven.
-- `podman-compose.yml` — swap the `postgres:16` service for `mysql:8`, and
-  rename the `POSTGRES_*` variables.
-- The hosting plan. Render offers managed PostgreSQL but **not** MySQL, so the
-  database has to live off-platform and be reached over TLS. Keep
-  `ssl_verify_cert` and `ssl_verify_identity` on; without them the driver will
-  happily accept any certificate.
+What changed alongside it:
 
-## 5. The position migration contains PostgreSQL-only SQL
+- `requirements.txt` — `psycopg[binary]` removed, `PyMySQL` added.
+  `cryptography` was already there, which is what MySQL 8's default
+  `caching_sha2_password` authentication needs.
+- `podman-compose.yml` — the `postgres:16-alpine` service is now `mysql:8`,
+  with `MYSQL_*` variables, a `mysqladmin ping` healthcheck, a server collation
+  matching `schema.sql`, and host port 3307 so it does not clash with a MySQL
+  already installed on the machine.
+- `.env.example` — `POSTGRES_*` replaced by `MYSQL_*`.
+- `connection.py` also loses `_ensure_user_activity_day_is_datetime()`, which
+  guarded on the PostgreSQL dialect and altered a `user_activity` table that
+  does not exist in this project.
 
-`c3d5e7f9a1b2_add_item_position.py` adds `todos.position` and then backfills it
-so existing items keep their current order:
+**With `psycopg` gone there is no longer a rollback path that does not touch
+`requirements.txt`.** Anything still pointed at a PostgreSQL `DATABASE_URL` —
+the deployed Render service included — will fail to start until it is moved to
+MySQL.
 
-```sql
-UPDATE todos SET position = r.pos FROM (
-  SELECT id, ROW_NUMBER() OVER (PARTITION BY list_id ORDER BY id) - 1 AS pos FROM todos
-) AS r WHERE todos.id = r.id
-```
+Still open: **the hosting plan.** Render offers managed PostgreSQL but **not**
+MySQL, so the production database has to live off-platform and be reached over
+TLS. Keep `ssl_verify_cert` and `ssl_verify_identity` on; without them the
+driver will happily accept any certificate.
 
-`UPDATE ... FROM` is PostgreSQL syntax. **MySQL does not support it** and will
-fail with a syntax error, so `alembic upgrade head` stops at this migration on
-MySQL. The `ADD COLUMN` either side is fine; it is only the backfill.
+## 5. The position migration needed a dialect-aware backfill
 
-MySQL spells the same thing as a multi-table `UPDATE ... JOIN`. The window
-function is fine — MySQL 8 supports `ROW_NUMBER()`:
+`c3d5e7f9a1b2_add_item_position.py` adds `todos.position` and backfills it so
+existing items keep their current order. It was originally written with
+PostgreSQL's `UPDATE ... FROM`, which MySQL does not support, and
+`alembic upgrade head` stopped there with syntax error 1064.
 
-```sql
-UPDATE todos AS t
-  JOIN (SELECT id, ROW_NUMBER() OVER (PARTITION BY list_id ORDER BY id) - 1 AS pos
-          FROM todos) AS r
-    ON t.id = r.id
-   SET t.position = r.pos
-```
-
-To keep one migration working on both, branch on the dialect:
+It now branches on the dialect and sets the same values either way:
 
 ```python
-def upgrade() -> None:
-    op.add_column("todos", sa.Column("position", sa.Integer(), nullable=False, server_default="0"))
-    ranked = ("SELECT id, ROW_NUMBER() OVER (PARTITION BY list_id ORDER BY id) - 1 AS pos "
-              "FROM todos")
-    if op.get_bind().dialect.name == "mysql":
-        op.execute(f"UPDATE todos AS t JOIN ({ranked}) AS r ON t.id = r.id SET t.position = r.pos")
-    else:
-        op.execute(f"UPDATE todos SET position = r.pos FROM ({ranked}) AS r WHERE todos.id = r.id")
+if op.get_bind().dialect.name == "mysql":
+    op.execute(f"UPDATE todos AS t JOIN ({_RANKED}) AS r ON t.id = r.id SET t.position = r.pos")
+else:
+    op.execute(f"UPDATE todos SET position = r.pos FROM ({_RANKED}) AS r WHERE todos.id = r.id")
 ```
 
-The MySQL form is exercised by `.github/workflows/db.yml`, which runs it
-against a real server and checks the resulting order.
+The window function needs no special handling — MySQL 8 supports
+`ROW_NUMBER()`. CI runs `alembic upgrade head` against a real MySQL and then
+drives the app against the database it produces, so a regression here fails the
+build rather than appearing at deploy time.
 
-`apps/backend/app/db/schema.sql` is unaffected — it creates `position` with its default rather
-than migrating into it — so this only matters for databases that already hold
-data, and for anyone running Alembic against MySQL.
+If another PostgreSQL-only statement is added later, the same pattern applies.
+`UPDATE ... FROM`, `RETURNING`, `ON CONFLICT`, `ILIKE`, `ARRAY` and `::` casts
+are the usual culprits.
+
+## 6. The email collation has to survive the Alembic path too
+
+Section 2 covers why `users.email` is case-sensitive. `apps/backend/app/db/schema.sql` declares
+it inline, but compose builds the schema with `alembic upgrade head`, not with
+`schema.sql` — so without a migration MySQL would fall back to its
+case-insensitive default and quietly stop agreeing with PostgreSQL.
+
+Two things keep them aligned:
+
+- `d4e6f8a0b2c3_mysql_email_collation.py` applies the collation, and is a no-op
+  on every other dialect, so PostgreSQL and the SQLite used by the tests are
+  untouched.
+- The model declares the same thing with a variant, so `create_all` and
+  `alembic revision --autogenerate` agree with the migration instead of
+  proposing to undo it:
+
+```python
+EmailString = String(255).with_variant(
+    mysql.VARCHAR(255, collation="utf8mb4_0900_as_cs"), "mysql"
+)
+```
+
+CI asserts the collation on the Alembic-built database directly.
 
 ## Which definition is authoritative?
 
@@ -198,7 +216,8 @@ Three checks were run.
    empty database with no errors or warnings, seed row counts confirmed, and
    the ownership rule, cascade delete, case-insensitive email uniqueness and
    the stored password hash all exercised directly. These now run on every
-   change under `db/` via `.github/workflows/db.yml`; see the Tests section of
+   push via the `database` and `backend-on-mysql` jobs in
+   `.github/workflows/ci.yml`; see the Tests section of
    `apps/backend/app/db/README.md`.
 
 Still outstanding: running the project's own test suite against MySQL.
