@@ -10,8 +10,8 @@
 -- These passwords are deliberately public - they exist so judges can log
 -- straight in, and the accounts hold nothing but sample data.
 --
--- Apply after db/schema.sql:
---   mysql --host=<host> --user=<user> --password <database> < db/seed.sql
+-- Apply after apps/backend/app/db/schema.sql:
+--   mysql --host=<host> --user=<user> --password <database> < apps/backend/app/db/seed.sql
 --
 -- Re-running is safe: each account is deleted first and the ON DELETE CASCADE
 -- on todo_lists and todos clears its data, so the seed is idempotent.

@@ -5,6 +5,6 @@ bcrypt
 sqlalchemy
 cryptography
 alembic
-psycopg[binary]
+PyMySQL
 email-validator
 requests

@@ -5,26 +5,26 @@
 --   ae92ca035038_create_users_and_todos_tables.py
 --   7b1c459f2d6a_add_item_due_date.py
 --   c3d5e7f9a1b2_add_item_position.py
+--   d4e6f8a0b2c3_mysql_email_collation.py
 --
 -- Table names, column names and index names match those migrations exactly, so
 -- the existing SQLAlchemy models in apps/backend/app/db/models.py bind to this
 -- schema without a single code change.
 --
 -- Apply with:
---   mysql --host=<host> --port=<port> --user=<user> --password <database> < db/schema.sql
+--   mysql --host=<host> --port=<port> --user=<user> --password <database> < apps/backend/app/db/schema.sql
 --
 -- Re-running this file on a database that already has the schema is safe: the
 -- indexes are declared inside each CREATE TABLE, so IF NOT EXISTS covers them
 -- too. (MySQL has no CREATE INDEX IF NOT EXISTS, so separate CREATE INDEX
 -- statements would fail with errno 1061 on a second run.)
 --
--- Verified against MySQL 8.4.9. See db/PORTING.md for the four behavioural
--- differences MySQL introduces.
+-- Verified against MySQL 8.4.9.
 
 SET NAMES utf8mb4;
 -- Store and return UTC. The application writes timezone-aware UTC datetimes;
 -- MySQL has no "timestamp with time zone", so the offset is not persisted and
--- every connection must agree that stored values are UTC. See PORTING.md.
+-- every connection must agree that stored values are UTC.
 SET time_zone = '+00:00';
 
 -- ---------------------------------------------------------------- users ----
