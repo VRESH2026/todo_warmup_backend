@@ -269,30 +269,55 @@ jobs:
         run: python ../../../db/check_app_on_mysql.py
 
       - name: alembic upgrade head on MySQL
-        # db/PORTING.md section 5 claims the position migration's backfill is
-        # PostgreSQL-only syntax and stops Alembic on MySQL. This checks that
-        # claim rather than trusting it. If Alembic ever succeeds here, the
-        # migration has been made portable and PORTING.md needs updating -
-        # so this step failing is the signal to go and delete that section.
+        # The position migration used to stop here with syntax error 1064,
+        # because its backfill was written as PostgreSQL's UPDATE ... FROM.
+        # It is dialect-aware now, so Alembic must run clean on MySQL.
         working-directory: apps/backend/app
         env:
           DATABASE_URL: mysql+pymysql://root:ci-throwaway@127.0.0.1:3306/todo_alembic
         run: |
-          mysql -h 127.0.0.1 -P 3306 -uroot -e "DROP DATABASE IF EXISTS todo_alembic; CREATE DATABASE todo_alembic;"
-          set +e
-          alembic upgrade head > alembic.log 2>&1
-          code=$?
-          set -e
-          tail -25 alembic.log
-          if [ "$code" -eq 0 ]; then
+          mysql -h 127.0.0.1 -P 3306 -uroot -e "
+            DROP DATABASE IF EXISTS todo_alembic;
+            CREATE DATABASE todo_alembic CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+          alembic upgrade head
+
+      - name: Alembic leaves users.email case-sensitive on MySQL
+        # Compose builds the schema with Alembic rather than schema.sql, so the
+        # collation has to survive that path too - otherwise MySQL quietly goes
+        # back to case-insensitive and stops agreeing with PostgreSQL.
+        run: |
+          collation=$(mysql -h 127.0.0.1 -P 3306 -uroot -N -B -e "
+            SELECT collation_name FROM information_schema.columns
+             WHERE table_schema='todo_alembic' AND table_name='users' AND column_name='email';")
+          echo "users.email collation = $collation"
+          test "$collation" = "utf8mb4_0900_as_cs"             || { echo "expected utf8mb4_0900_as_cs"; exit 1; }
+
+      - name: Alembic and schema.sql agree
+        # Compares the shape both paths produce. Length and precision are
+        # deliberately excluded: schema.sql uses DATETIME(6) and adds defaults
+        # so plain INSERTs work, which Alembic does not.
+        run: |
+          shape() {
+            mysql -h 127.0.0.1 -P 3306 -uroot -N -B -e "
+              SELECT table_name, column_name, data_type,
+                     IFNULL(character_maximum_length,-1), is_nullable
+                FROM information_schema.columns
+               WHERE table_schema='$1'
+               ORDER BY table_name, column_name;"
+          }
+          shape todo_app     > /tmp/from-schema-sql.txt
+          shape todo_alembic > /tmp/from-alembic.txt
+          if diff -u /tmp/from-schema-sql.txt /tmp/from-alembic.txt; then
+            echo "both paths produce the same tables and column types"
+          else
             echo
-            echo "alembic upgrade head SUCCEEDED on MySQL - PORTING.md section 5 is out of date."
+            echo "schema.sql and the Alembic migrations disagree (left: schema.sql, right: alembic)"
             exit 1
           fi
-          grep -q "1064" alembic.log || {
-            echo
-            echo "Alembic failed, but not with MySQL syntax error 1064 - the cause is something else."
-            exit 1
-          }
-          echo
-          echo "Confirmed: Alembic stops on MySQL with syntax error 1064, as PORTING.md describes."
+
+      - name: Drive the app against the Alembic-built database
+        # The compose path: schema created by migrations, not by schema.sql.
+        working-directory: apps/backend/app
+        env:
+          APP_DATABASE_URL: mysql+pymysql://root:ci-throwaway@127.0.0.1:3306/todo_alembic
+        run: python ../../../db/check_app_on_mysql.py

@@ -1,21 +1,31 @@
 services:
   db:
-    image: postgres:16-alpine
+    image: mysql:8
+    # Match db/schema.sql: utf8mb4 tables with a case-insensitive collation.
+    # users.email is pinned to a case-sensitive one by its own migration, so
+    # duplicate emails behave the same here as they do on PostgreSQL.
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-todo}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: ${POSTGRES_DB:-todo}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-todo}
+      MYSQL_USER: ${MYSQL_USER:-todo}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - mysqldata:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$${MYSQL_USER} -p$${MYSQL_PASSWORD} --silent"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      # MySQL's first boot initialises the data directory, which takes longer
+      # than Postgres - hence more retries than the old service had.
+      retries: 20
     networks:
       - app-net
     ports:
-      - "127.0.0.1:5434:5432"
+      # 3307 on the host so it does not clash with a MySQL already installed.
+      - "127.0.0.1:3307:3306"
 
   backend:
     build:
@@ -25,7 +35,7 @@ services:
     environment:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5030,http://localhost:5173}
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-todo}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-todo}
+      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-todo}:${MYSQL_PASSWORD}@db:3306/${MYSQL_DATABASE:-todo}
     cap_drop:
       - ALL
     security_opt:
@@ -59,4 +69,4 @@ networks:
   app-net:
 
 volumes:
-  pgdata:
+  mysqldata:

@@ -1,9 +1,19 @@
 from datetime import date, datetime, timezone
 
 from sqlalchemy import JSON, Boolean, Date, DateTime, Enum, ForeignKey, Integer, String, Text, UniqueConstraint, false
+from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from db.connection import Base
+
+# PostgreSQL compares VARCHAR byte-for-byte, so Alice@x.com and alice@x.com are
+# different accounts. MySQL's default collation is case-insensitive and would
+# merge them, leaving the two databases disagreeing about what is a duplicate.
+# The variant applies only on MySQL; PostgreSQL and the SQLite used by the
+# tests keep their existing behaviour.
+EmailString = String(255).with_variant(
+    mysql.VARCHAR(255, collation="utf8mb4_0900_as_cs"), "mysql"
+)
 
 
 def utcnow() -> datetime:
@@ -14,7 +24,7 @@ class User(Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    email: Mapped[str] = mapped_column(EmailString, unique=True, index=True, nullable=False)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     current_lab_index: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)

@@ -86,5 +86,11 @@ on every change under `db/`, then asserts:
   PostgreSQL one in the Alembic migration
 - one account cannot see another's lists
 - deleting a user cascades to exactly their own lists and items
+- `alembic upgrade head` runs clean on MySQL, and leaves `users.email`
+  case-sensitive
+- the Alembic migrations and `schema.sql` produce the same tables and column
+  types
+- the live FastAPI app works against both, through signup, login, lists, items,
+  due dates, drag-and-drop reorder and cross-user isolation
 
 These were also run by hand against MySQL 8.4.9 before the workflow was added.
